@@ -1,0 +1,204 @@
+import { chromium } from 'playwright'
+import { readFile, readdir } from 'node:fs/promises'
+import assert from 'node:assert/strict'
+import sharp from 'sharp'
+import { Walker, tourPose } from '../src/motion.js'
+import { PerspectiveCamera } from 'three'
+import { workshop } from '../src/fabrication.js'
+import { structure } from '../src/architecture.js'
+import { equipment } from '../src/machines.js'
+
+globalThis.innerWidth = 1280
+globalThis.innerHeight = 768
+globalThis.matchMedia = () => ({ matches: false })
+const walker = new Walker({ camera: new PerspectiveCamera() }, [], () => {})
+const w = workshop()
+structure(w)
+equipment(w)
+walker.blocks = w.colliders
+walker.pos.set(3.75, 1.63, 11.3)
+walker.begin()
+walker.yaw = 0
+walker.keys.add('KeyW')
+for (let i = 0; i < 176; i++) walker.update(1 / 60)
+assert(walker.pos.z < 4.25 && walker.pos.y > 5.12, 'upstairs')
+walker.keys.clear()
+walker.keys.add('KeyD')
+for (let i = 0; i < 52; i++) walker.update(1 / 60)
+assert(walker.pos.x > 5.2, 'catwalk')
+walker.stop()
+walker.keys.add('KeyA')
+for (let i = 0; i < 52; i++) walker.update(1 / 60)
+walker.stop()
+walker.keys.add('KeyS')
+for (let i = 0; i < 192; i++) walker.update(1 / 60)
+assert(walker.pos.y < 1.8 && walker.pos.z > 10.8, 'downstairs')
+for (let t = 0; t <= 48; t += 0.25) {
+  tourPose(walker, t)
+  const { x, z } = walker.pos
+  for (const body of walker.blocks) {
+    if (body.level === 0)
+      assert(
+        Math.abs(body.x - x) > body.rx + 0.17 || Math.abs(body.z - z) > body.rz + 0.17,
+        'tour collision at ' + t,
+      )
+  }
+}
+console.log('Passage up the stair, onto the catwalk and down OK')
+
+const url = process.env.URL || 'http://127.0.0.1:18536/'
+const b = await chromium.launch({
+  channel: 'chrome',
+  headless: true,
+  args: ['--enable-gpu', '--use-angle=metal'],
+})
+const errors = []
+async function open(touch) {
+  const p = await b.newPage({
+    viewport: touch ? { width: 390, height: 844 } : { width: 1280, height: 768 },
+    hasTouch: touch,
+    isMobile: touch,
+    deviceScaleFactor: touch ? 2 : 1,
+  })
+  p.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text().slice(-800))
+  })
+  p.on('pageerror', (m) => errors.push(m.message))
+  p.on('requestfailed', (r) => errors.push(r.url() + ' failed ' + r.failure()?.errorText))
+  p.on('response', (r) => {
+    if (r.status() >= 400) errors.push(r.url() + ' ' + r.status())
+  })
+  await p.goto(url + (touch ? '?test' : ''))
+  await p.waitForSelector('body[data-ready=true]', { timeout: 35000 })
+  await p.evaluate(() => document.fonts.ready)
+  console.log(
+    'Loaded',
+    await p.title(),
+    touch ? 'touch' : 'desktop',
+    await p.evaluate(() => document.querySelectorAll('canvas').length),
+  )
+  return p
+}
+async function shot(p, name) {
+  await p.waitForTimeout(540)
+  const data = await p.screenshot({ path: '/tmp/turbine-' + name + '.png' })
+  const { channels } = await sharp(data).stats()
+  assert(channels[0].stdev > 22, 'scene has contrast')
+  return sharp(data).resize(180, 108).raw().toBuffer()
+}
+function difference(a, b) {
+  return a.reduce((s, n, i) => s + Math.abs(n - b[i]), 0) / a.length
+}
+async function checkReflections(page) {
+  const [moved, returned] = await page.evaluate(() => {
+    const { shared, set, draw, renderer } = window.demo
+    const target = shared.mirrorMap.value.renderTarget
+    const { width, height } = target
+    // At fixed scene time, returning to a view must reproduce its reflection
+    // regardless of the closer objects drawn by the intervening camera.
+    function capture(view) {
+      set(view)
+      draw(1, 0)
+      const pixels = new Uint16Array(width * height * 4)
+      renderer.readRenderTargetPixels(target, 0, 0, width, height, pixels)
+      return pixels
+    }
+    const first = capture(0)
+    function changed(view) {
+      const pixels = capture(view)
+      let count = 0
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i] !== first[i] || pixels[i + 1] !== first[i + 1] || pixels[i + 2] !== first[i + 2])
+          count++
+      }
+      return count / (width * height)
+    }
+    return [changed(1), changed(0)]
+  })
+  console.log('Fraction of reflection pixels changed', { moved, returned })
+  assert(moved > 0.25, 'reflection responds to the new viewpoint')
+  assert(returned < 0.001, 'reflection contains no remnants of the previous view')
+}
+try {
+  const p = await open(false)
+  const assets = (await readdir('dist', { recursive: true })).filter((f) => f.includes('.'))
+  let count = 0
+  for (const name of assets) {
+    const req = await p.request.get(new URL(name, url).href)
+    assert(req.ok(), name + ' HTTP ' + req.status())
+    const body = await req.body()
+    assert(body.equals(await readFile('dist/' + name)), name + ' bytes')
+    count += body.length
+  }
+  console.log('All', assets.length, 'files match the production build (' + count + ' bytes)')
+  const original = await shot(p, 'entry')
+  for (const key of ['g', 'v', 'r', 'b', 'f']) {
+    await p.keyboard.press(key)
+    await p.waitForTimeout(1200)
+    const changed = await shot(p, key)
+    const diff = difference(original, changed)
+    console.log(key, 'mean pixel difference', diff.toFixed(2))
+    assert(diff > 0.3, key + ' visible')
+    await p.keyboard.press(key)
+    await p.waitForTimeout(350)
+  }
+  await p.locator('#settings').click()
+  await p.locator('#quality').selectOption('0')
+  await p.locator('#gi').click()
+  await shot(p, 'panel')
+  await p.locator('#reset').click()
+  assert(await p.locator('#gi').isChecked())
+  await p.locator('#close').click()
+  await p.locator('#sound').click()
+  await p.locator('#sound').click()
+  await p.locator('#next').click()
+  assert.equal(await p.locator('#number').textContent(), '02')
+  await p.locator('#tour').click()
+  await p.waitForTimeout(900)
+  await p.locator('#play').click()
+  assert(+(await p.locator('#seek').inputValue()) > 0.2)
+  await p.locator('#seek').fill('32')
+  await shot(p, 'tour')
+  await p.locator('#walkHere').click()
+  await p.keyboard.down('w')
+  await p.waitForTimeout(620)
+  await p.keyboard.up('w')
+  assert.equal(await p.locator('body').getAttribute('data-mode'), 'walk')
+  await p.keyboard.press('Escape')
+  if (!(await p.locator('#enter').isVisible())) await p.evaluate(() => document.exitPointerLock())
+  await p.locator('#enter').waitFor({ state: 'visible' })
+  await p.close()
+  const m = await open(true)
+  await shot(m, 'mobile')
+  await checkReflections(m)
+  await m.locator('#enter').tap()
+  const session = await m.context().newCDPSession(m)
+  const input = (type, touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints })
+  const pose = () =>
+    m.evaluate(() => [...window.demo.camera.position.toArray(), window.demo.camera.rotation.y])
+  const start = await pose()
+  await input('touchStart', [
+    { x: 70, y: 637, id: 1 },
+    { x: 280, y: 360, id: 2 },
+  ])
+  await input('touchMove', [
+    { x: 70, y: 574, id: 1 },
+    { x: 254, y: 358, id: 2 },
+  ])
+  await m.waitForTimeout(830)
+  await input('touchEnd', [])
+  const end = await pose()
+  console.log('Touch distance', Math.abs(start[2] - end[2]), 'yaw', Math.abs(start[3] - end[3]))
+  assert(Math.abs(start[2] - end[2]) > 0.25 && Math.abs(start[3] - end[3]) > 0.04)
+  await m.locator('#lamp').tap()
+  await m.locator('#leave').tap()
+  await m.locator('#settings').tap()
+  await shot(m, 'phonepanel')
+  const gl = await m.evaluate(() => window.demo.renderer.getContext().getError())
+  assert.equal(gl, 0)
+  assert.deepEqual(errors, [])
+  console.log('Navigation, controls, tour and touch passed. No WebGL or resource errors.')
+} finally {
+  await b.close()
+  if (errors.length) console.error(errors)
+}

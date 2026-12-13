@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
+    />
+    <meta name="theme-color" content="#161918" />
+    <meta
+      name="description"
+      content="Walk through an abandoned turbine hall in the last light of day. A real-time lighting experiment."
+    />
+    <title>Turbine Hall</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body data-mode="home">
+    <canvas id="scene" aria-label="Walkable 3D turbine hall" tabindex="0"></canvas>
+    <div id="shade"></div>
+    <div id="loading" role="status">
+      <img src="/mark.svg" alt="" width="58" height="58" />
+      <span id="phase">Opening the hall</span><progress id="progress" value="0" max="1"></progress>
+      <button id="retry" hidden>Try again</button>
+    </div>
+    <main id="viewer" hidden>
+      <nav id="toolbar" aria-label="Viewer">
+        <button class="round" id="sound" aria-label="Sound" title="Sound" aria-pressed="false"></button>
+        <button
+          class="round"
+          id="settings"
+          title="Lighting controls"
+          aria-label="Lighting controls"
+          aria-controls="panel"
+          aria-expanded="false"
+        ></button>
+        <button class="round" id="full" title="Full screen" aria-label="Full screen"></button>
+        <button class="round" id="leave" aria-label="Pause and return to menu" title="Menu"></button>
+      </nav>
+      <section id="home">
+        <div>
+          <h1>Turbine Hall</h1>
+          <div class="actions">
+            <button class="primary" id="enter"><span>Explore</span></button>
+            <button id="tour"><span>Play tour</span></button>
+          </div>
+        </div>
+        <div id="views" aria-label="Camera views">
+          <button id="prev" class="round" aria-label="Previous view"></button>
+          <div class="view-no"><strong id="number">01</strong><span></span>04</div>
+          <button id="next" class="round" aria-label="Next view"></button>
+        </div>
+      </section>
+      <div id="tourbar">
+        <button id="play" class="round" aria-label="Pause tour"></button>
+        <input id="seek" type="range" min="0" max="48" step=".1" value="0" aria-label="Tour position" />
+        <span id="remaining">0:48</span>
+        <button id="walkHere">Explore</button>
+      </div>
+      <div id="help" class="pill">
+        <span class="desktop"
+          ><kbd>WASD</kbd> Walk <kbd>Mouse</kbd> Look <kbd>F</kbd> Flashlight <kbd>Esc</kbd> Menu</span
+        >
+        <span class="touch">Left thumb to walk · Right thumb to look</span>
+      </div>
+      <div id="stick" hidden><div></div></div>
+      <button
+        id="lamp"
+        class="round"
+        title="Flashlight"
+        aria-label="Flashlight"
+        aria-pressed="false"
+      ></button>
+      <aside id="panel" aria-label="Lighting controls" hidden>
+        <header>
+          <h2>Light &amp; lens</h2>
+          <button id="close" class="round" aria-label="Close settings"></button>
+        </header>
+        <label class="ev" for="exposure">Exposure <output id="ev">0 EV</output></label>
+        <input id="exposure" type="range" min="-2" max="2" step=".1" value="0" />
+        <label>Bounced light <kbd>G</kbd><input type="checkbox" id="gi" checked /></label>
+        <label>Light shafts <kbd>V</kbd><input type="checkbox" id="shafts" checked /></label>
+        <label>Wet reflections <kbd>R</kbd><input type="checkbox" id="reflections" checked /></label>
+        <label>Bodycam lens <kbd>B</kbd><input type="checkbox" id="lens" checked /></label>
+        <label>Flashlight <kbd>F</kbd><input type="checkbox" id="torch" /></label>
+        <label
+          >Quality<select id="quality">
+            <option value="0">Performance</option>
+            <option value="1" selected>Balanced</option>
+            <option value="2">High</option>
+          </select></label
+        >
+        <footer><button id="reset">Reset lighting</button><button id="start">Start over</button></footer>
+      </aside>
+      <output id="notice" role="status"></output>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

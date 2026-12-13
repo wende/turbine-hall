@@ -1,10 +1,17 @@
+import { lamps } from './fixtures.js'
+
+// Each pair of tubes has a quiet ballast. The camera's right axis sets
+// the stereo position as you pass underneath or turn towards the gallery.
+const strips = lamps.filter((lamp) => lamp.tubeHalfLength)
 export function acoustics() {
   let ctx,
     volume,
     noise,
     verb,
     next = 0,
+    nextPan = 0,
     on = false
+  const ballasts = []
   function build() {
     ctx = new AudioContext()
     volume = ctx.createGain()
@@ -39,6 +46,17 @@ export function acoustics() {
       sine.connect(gain).connect(verb)
       sine.start()
     }
+    for (const [i, { position }] of strips.entries()) {
+      const tone = ctx.createOscillator()
+      tone.type = 'triangle'
+      tone.frequency.value = 99.7 + 0.23 * i
+      const level = ctx.createGain(),
+        stereo = ctx.createStereoPanner()
+      level.gain.value = 0
+      tone.connect(level).connect(stereo).connect(volume)
+      tone.start()
+      ballasts.push({ position, level, stereo })
+    }
   }
   function toggle() {
     if (!ctx) build()
@@ -63,8 +81,24 @@ export function acoustics() {
     gain.connect(verb)
     src.start(t, Math.random() * 6, 0.24)
   }
-  function tick() {
-    if (!on || ctx.currentTime < next) return
+  function tick(camera, options) {
+    if (!on) return
+    if (ctx.currentTime >= nextPan) {
+      const { x, y, z } = camera.position
+      const right = camera.matrixWorld.elements
+      const gain = options.night ? 0.022 * options.work : 0
+      for (const { position, level, stereo } of ballasts) {
+        const dx = position[0] - x,
+          dy = position[1] - y,
+          dz = position[2] - z
+        const d2 = dx * dx + dy * dy + dz * dz
+        const pan = (dx * right[0] + dy * right[1] + dz * right[2]) / Math.sqrt(1 + d2)
+        level.gain.setTargetAtTime(gain / (1 + 0.24 * d2), ctx.currentTime, 0.075)
+        stereo.pan.setTargetAtTime(pan, ctx.currentTime, 0.045)
+      }
+      nextPan = ctx.currentTime + 0.05
+    }
+    if (ctx.currentTime < next) return
     const t = ctx.currentTime,
       osc = ctx.createOscillator(),
       gain = ctx.createGain()

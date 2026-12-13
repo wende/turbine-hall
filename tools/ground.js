@@ -4,6 +4,7 @@ import { workshop } from '../src/fabrication.js'
 import { structure } from '../src/architecture.js'
 import { dressing } from '../src/patina.js'
 import { equipment } from '../src/machines.js'
+import { fixtures, circuits } from '../src/fixtures.js'
 
 // For a planar receiver the first hit along a direction is an orthographic
 // depth test. Shear the geometry down onto Y=0 along a cosine-weighted ray.
@@ -37,7 +38,7 @@ export function ground() {
       }`,
   })
   function add(key, geometry) {
-    if (['slabs', 'glass', 'lit'].includes(key)) return
+    if (['slabs', 'glass', 'lit'].includes(key) || circuits.some((c) => c.key === key)) return
     const mesh = new T.Mesh(geometry, material)
     mesh.frustumCulled = false
     scene.add(mesh)
@@ -47,6 +48,7 @@ export function ground() {
   structure(w)
   equipment(w)
   dressing(w)
+  fixtures(w)
   w.assemble(add)
 
   const firstHit = new T.WebGLRenderTarget(width, height)

@@ -1,6 +1,7 @@
 import { makeView, defaults } from './render.js'
 import { desktopViews } from './building.js'
-import { captureHall } from './metals.js'
+import { fixtures } from './fixtures.js'
+import { lightControls } from './light-controls.js'
 import { workshop } from './fabrication.js'
 import { structure } from './architecture.js'
 import { equipment } from './machines.js'
@@ -11,6 +12,8 @@ import { acoustics } from './sound.js'
 const el = (id) => document.getElementById(id)
 const canvas = el('scene')
 const paths = {
+  day: 'M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0',
+  night: 'M20.9 14.35A9.2 9.2 0 0 1 9.65 3.1a9.2 9.2 0 1 0 11.25 11.25ZM17 3v5m-2.5-2.5h5',
   settings:
     'M3 6H14M18 6H21M3 12H6M10 12H21M3 18H12M16 18H21 M18 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0M10 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0M16 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
   muted: 'M11 4 5.7 9H2v6h3.7l5.3 5z M16 9l6 6m-6 0 6-6',
@@ -39,7 +42,9 @@ function icon(id, name = id) {
       ' /></svg>',
   )
 }
-for (const id of ['settings', 'full', 'prev', 'next', 'lamp', 'leave', 'close', 'enter']) icon(id)
+for (const id of ['settings', 'full', 'prev', 'next', 'lamp', 'leave', 'close', 'enter', 'day', 'night'])
+  icon(id)
+icon('closeMixer', 'close')
 icon('sound', 'muted')
 icon('tour', 'play')
 icon('play', 'pause')
@@ -55,12 +60,18 @@ async function boot() {
   structure(w)
   equipment(w)
   dressing(w, view.scene)
+  fixtures(w, view.mats)
   w.assemble()
-  captureHall(view, matchMedia('(pointer:coarse)').matches)
+  view.prepare()
   el('progress').value = 0.94
   const sound = acoustics()
   const walker = new Walker(view, w.colliders, sound.step)
   const panel = el('panel')
+  const mixer = el('mixer')
+  const lamps = lightControls(options, () => {
+    if (!mixer.hidden) showPanel(false)
+  })
+  const unobstructed = () => panel.hidden && mixer.hidden
   let mode = 'home',
     shot = 0,
     playing = false,
@@ -82,16 +93,18 @@ async function boot() {
     pads.clear()
     el('stick').hidden = true
   }
-  function showPanel(open, focus = false) {
-    panel.hidden = !open
-    el('settings').setAttribute('aria-expanded', String(open))
+  function showPanel(open, focus = false, target = panel) {
+    panel.hidden = !open || target !== panel
+    mixer.hidden = !open || target !== mixer
+    el('settings').setAttribute('aria-expanded', String(!panel.hidden))
+    el('lights').setAttribute('aria-expanded', String(!mixer.hidden))
     stopInputs()
     if (open) {
       el('notice').classList.remove('show')
       if (document.pointerLockElement) document.exitPointerLock()
       if (mode === 'tour') play(false)
-      if (focus) el('close').focus()
-    } else if (focus) el('settings').focus()
+      if (focus) el(target === panel ? 'close' : 'closeMixer').focus()
+    } else if (focus) el(target === panel ? 'settings' : 'lights').focus()
   }
   function screen(next) {
     mode = next
@@ -109,6 +122,13 @@ async function boot() {
     hasMoved = false
     screen('home')
     walker.snap(shot)
+  }
+  function chooseView(i) {
+    set(i)
+    const url = new URL(location.href)
+    if (shot) url.searchParams.set('view', String(shot + 1))
+    else url.searchParams.delete('view')
+    if (url.href !== location.href) history.replaceState(history.state, '', url)
   }
   const initial = Number(new URLSearchParams(location.search).get('view'))
   if (Number.isInteger(initial) && initial >= 1 && initial <= count) set(initial - 1)
@@ -147,8 +167,8 @@ async function boot() {
   el('enter').onclick = () => walk()
   el('walkHere').onclick = () => walk()
   el('leave').onclick = () => screen('home')
-  el('prev').onclick = () => set(shot - 1)
-  el('next').onclick = () => set(shot + 1)
+  el('prev').onclick = () => chooseView(shot - 1)
+  el('next').onclick = () => chooseView(shot + 1)
   el('tour').onclick = () => {
     screen('tour')
     hasMoved = true
@@ -162,7 +182,9 @@ async function boot() {
   el('seek').oninput = (e) => seek(+e.target.value)
   el('settings').onclick = () => showPanel(panel.hidden)
   el('close').onclick = () => showPanel(false, true)
-  el('start').onclick = () => set(0)
+  el('lights').onclick = () => showPanel(mixer.hidden, false, mixer)
+  el('closeMixer').onclick = () => showPanel(false, true, mixer)
+  el('start').onclick = () => chooseView(0)
   el('sound').onclick = () => {
     const active = sound.toggle()
     icon('sound', active ? 'sound' : 'muted')
@@ -199,7 +221,7 @@ async function boot() {
   function toggle(id) {
     options[id] = !options[id]
     controls()
-    if (panel.hidden) note(el(id).parentNode.firstChild.textContent.trim() + (options[id] ? ' on' : ' off'))
+    if (unobstructed()) note(el(id).parentNode.firstChild.textContent.trim() + (options[id] ? ' on' : ' off'))
   }
   for (const k of Object.values(switches)) el(k).onchange = () => toggle(k)
   el('lamp').onclick = () => toggle('torch')
@@ -212,7 +234,8 @@ async function boot() {
     view.resize()
   }
   el('reset').onclick = () => {
-    Object.assign(options, defaults)
+    Object.assign(options, defaults, { night: options.night })
+    lamps.refresh()
     controls()
     view.resize()
   }
@@ -221,11 +244,19 @@ async function boot() {
     if (e.metaKey || e.ctrlKey || e.altKey) return
     const code = e.code
     if (code === 'Escape') {
-      if (!panel.hidden) showPanel(false)
+      if (!unobstructed()) showPanel(false)
       else if (mode !== 'home') screen('home')
       return
     }
     if (/^(INPUT|SELECT)$/.test(e.target.tagName)) return
+    if (!e.repeat && code === 'KeyN') {
+      lamps.setNight(!options.night)
+      return
+    }
+    if (!e.repeat && code === 'KeyC' && options.night) {
+      showPanel(mixer.hidden, true, mixer)
+      return
+    }
     if (!e.repeat && switches[code]) {
       toggle(switches[code])
       return
@@ -234,11 +265,11 @@ async function boot() {
       showPanel(panel.hidden, true)
       return
     }
-    if (!panel.hidden) return
+    if (!unobstructed()) return
     if (mode === 'home') {
-      if (!e.repeat && code === 'ArrowRight') set(shot + 1)
-      if (!e.repeat && code === 'ArrowLeft') set(shot - 1)
-      if (!e.repeat && /^Digit[1-9]$/.test(code) && +code.at(-1) <= count) set(+code.at(-1) - 1)
+      if (!e.repeat && code === 'ArrowRight') chooseView(shot + 1)
+      if (!e.repeat && code === 'ArrowLeft') chooseView(shot - 1)
+      if (!e.repeat && /^Digit[1-9]$/.test(code) && +code.at(-1) <= count) chooseView(+code.at(-1) - 1)
       if (['KeyW', 'KeyS', 'KeyA', 'KeyD'].includes(code)) walk(false)
     }
     if (mode === 'tour' && code === 'Space' && e.target.tagName !== 'BUTTON') {
@@ -251,14 +282,14 @@ async function boot() {
   addEventListener('blur', stopInputs)
   document.addEventListener('pointerlockchange', () => {
     document.body.classList.toggle('locked', document.pointerLockElement === canvas)
-    if (!document.pointerLockElement && mode === 'walk' && panel.hidden) screen('home')
+    if (!document.pointerLockElement && mode === 'walk' && unobstructed()) screen('home')
   })
   document.addEventListener('mousemove', (e) => {
     if (document.pointerLockElement === canvas && mode === 'walk')
       walker.look(e.movementX * 0.00235, e.movementY * 0.00235)
   })
   canvas.addEventListener('pointerdown', (e) => {
-    if (!panel.hidden) {
+    if (!unobstructed()) {
       showPanel(false)
       return
     }
@@ -305,14 +336,14 @@ async function boot() {
     const dt = prev ? Math.min(0.075, (now - prev) / 1000) : 0.016
     prev = now
     elapsed += dt
-    if (panel.hidden) {
+    if (unobstructed()) {
       if (mode === 'walk') walker.update(dt)
       if (mode === 'tour' && playing) {
         seek(Math.min(48, time + dt))
         if (time >= 48) play(false)
       }
     }
-    sound.tick()
+    sound.tick(view.camera, options)
     view.draw(elapsed, dt)
     if (++frames === 2) {
       el('loading').hidden = true

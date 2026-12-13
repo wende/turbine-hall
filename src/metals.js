@@ -1,21 +1,31 @@
 import * as T from 'three'
 
-// One static HDR capture, filtered into progressively rougher specular lobes.
+// One static HDR capture per sky, filtered into specular lobes.
 // The probe is in the open aisle, away from the pipes and the gallery.
 const center = new T.Vector3(0, 2.85, 0)
-export function captureHall({ scene, renderer, mats, shared }, small) {
-  const generator = new T.PMREMGenerator(renderer)
-  const reflection = generator.fromScene(scene, 0, 0.05, 105, {
-    position: center,
-    size: small ? 128 : 256,
-  })
-  generator.dispose()
-  for (const key of Object.keys(finishes)) {
-    const m = mats[key]
-    m.envMap = reflection.texture
-    m.needsUpdate = true
-  }
+export function hallProbes({ scene, renderer, mats, shared }, small) {
+  const maps = new Map()
+  const materials = Object.keys(finishes).map((key) => mats[key])
   shared.probeCenter = { value: center }
+  function apply(texture) {
+    for (const m of materials) {
+      m.envMap = texture
+      m.needsUpdate = true
+    }
+  }
+  return (night) => {
+    if (!maps.has(night)) {
+      apply(null)
+      const generator = new T.PMREMGenerator(renderer)
+      const reflection = generator.fromScene(scene, 0, 0.05, 105, {
+        position: center,
+        size: small ? 128 : 256,
+      })
+      generator.dispose()
+      maps.set(night, reflection.texture)
+    }
+    apply(maps.get(night))
+  }
 }
 
 // Intersect the reflected world-space ray with the room. Sample from the

@@ -1,10 +1,18 @@
 # Turbine Hall
 
-[Walk through the hall](https://turbine-hall.vercel.app/) · [Inspect the turbine](https://turbine-hall.vercel.app/?view=5)
+[Day](https://turbine-hall.vercel.app/) · [Night](https://turbine-hall.vercel.app/?night) · [Sodium only](https://turbine-hall.vercel.app/?night&look=sodium) · [Neon](https://turbine-hall.vercel.app/?night&look=neon&view=5) · [Moonlight](https://turbine-hall.vercel.app/?night&look=moon)
+
+[![Amber lanterns, cyan work lights and red signal lamps reflected in the flooded turbine hall](docs/night.jpg)](https://turbine-hall.vercel.app/?night)
+
+A walkable Three.js lighting study in a decommissioned turbine house. Code builds the architecture, machinery, light fixtures, cables, vegetation and debris. The app serves its own assets and requires WebGL 2 with floating-point render targets.
+
+## Mix the night lights
+
+Select **Night** or press **N**. Open **Lights** with the three colored dots or press **C**. Tap a swatch to change its color and use the slider to dim or brighten that circuit. **Default** restores the original mix. The URL keeps your colors, dimmer levels and selected camera view so you can share a setup.
+
+Try [the turbine close-up](https://turbine-hall.vercel.app/?night&view=5). Turn down the work lights to see the cyan highlight leave the curved pipe and the beams fade behind the fan. Switch to **Moon** to turn off all three circuits, then use the flashlight to inspect the room.
 
 [![The turbine house in late sunlight, rendered in the browser](public/hall.jpg)](https://turbine-hall.vercel.app/?view=5)
-
-A walkable Three.js study of late sunlight in a decommissioned turbine house. Code builds the architecture, machinery, cables, vegetation and debris. The app serves its own assets and requires WebGL 2 with floating-point render targets.
 
 ## Explore
 
@@ -12,18 +20,20 @@ Select **Play tour** for a 48-second camera move. Scrub or pause the timeline, o
 
 - Walk with WASD, hold Shift to move quickly, and look with the mouse or arrow keys. Escape returns to the menu.
 - On touchscreens, move with the left thumb and look with the right. Tap the menu to pause.
-- Press 1 through 5 at the menu to jump between views. Share a starting position by adding `?view=5` to the URL.
-- Ambient sound is opt-in. The speaker button starts synthesized wind, transformer hum, droplets and footsteps.
+- Press 1 through 5 at the menu to jump between views.
+- Ambient sound is opt-in. The speaker button starts synthesized wind, transformer hum, droplets and footsteps. At night, the fluorescent tubes hum in stereo as you walk past.
 
 Open **Light & lens** with the sliders button or press **L**. In the fifth view, switch off metal reflections to see the window highlights disappear from the elbow pipe. Toggle ambient occlusion to see where the machine meets its plinth.
 
 | Key | Effect |
 | --- | --- |
+| N | Day or night |
+| C | Night light mixer |
 | M | Metal reflections |
 | O | Ambient occlusion |
 | R | Wet floor reflections |
 | G | Bounced light |
-| V | Light shafts |
+| V | Light shafts and local haze |
 | B | Lens effects |
 | F | Flashlight |
 
@@ -43,9 +53,11 @@ For production, run `npm run build` and serve the resulting `dist` directory. Th
 1. **Indirect diffuse light.** The offline tool in `tools/trace.js` uses [Three Lightmap Baker](https://github.com/Ibrahim-3d/three-lightmap-baker) in GPU-accelerated Chrome. It unwraps the walls, slab, service gallery and roof from `src/building.js`. Simplified opaque casters represent static props. The bake uses 96 accumulation passes with four hemisphere rays per pass and up to three bounces. The filter compares world positions and normals to avoid averaging across surfaces. Only indirect light is exported, including skylight. The 1024² map uses square-root RGB encoding in a lossless WebP. The chart UVs and receiving geometry are stored in the matching layout.json.
 2. **Sun and air.** Three.js shades the sunlight live. [Three Good Godrays](https://github.com/Ameobea/three-good-godrays) marches the sun's depth map to produce the visible beams. The map is cached because the architecture and sun are fixed. The same depth data controls the suspended dust and lens flare.
 3. **Water.** A second camera mirrors the scene across the floor. The floor shader in `src/surfaces.js` combines this view with a spatial wetness mask, normal perturbations, spreading ripples, roughness-dependent blur and angle-dependent Fresnel reflection.
-4. **Metal.** At startup, [the reflection probe](src/metals.js) captures the sunlit hall from the centre aisle and prefilters it for different roughness values. Each reflected ray intersects a box around the hall to locate the appropriate window or wall. This approximates parallax on long pipe runs. The capture is static, so moving objects and changes to the flashlight are absent from it. Rust, enamel, brass and machined steel receive different surface treatments. The rounded shoulders of the flanges are part of the geometry.
+4. **Metal.** [The reflection probe](src/metals.js) captures each sky from the centre aisle on first use and prefilters the hall for different roughness values. A reflected ray intersects a box around the hall to approximate parallax on long pipe runs. Switchable lights add specular highlights directly. The fluorescent tubes use the point along their length closest to the reflected ray. Rust, enamel, brass and machined steel receive different surface treatments.
 5. **Ambient occlusion.** [The ground bake](tools/ground.js) traces visibility up to 1.25 metres from the floor using 256 cosine-weighted directions. It anchors shadows to cables, barrels and debris even outside the camera view. [The live pass](src/occlusion.js) estimates nearby occlusion from the depth buffer, filters across similar depths and protects bright highlights. It runs before the light shafts. Quality settings change its resolution and sample count.
 6. **Camera.** The renderer in `src/render.js` uses half-float scene color, a log-luminance exposure meter, temporal exposure adaptation, bloom, lens distortion and a filmic SDR output curve. The handheld light is a live spot without a secondary bounce simulation.
+7. **Night lighting.** [The fixtures](src/fixtures.js) share positions with the light sources. [The lighting shader](src/local-light.js) uses 16 fixed spotlights with cached shadows in a single depth atlas and 10 unshadowed point lights for nearby spill and small bulbs. The existing indirect lightmap gets a dim blue tint for moonlight. Local bounce is an approximation sampled just off each surface.
+8. **Colored beams.** On the first night frame the GPU builds a 3D texture of shadowed light intensity. Each channel stores a separate circuit. [The haze pass](src/haze.js) integrates that light along each view ray up to the nearest surface and uses depth to keep silhouettes sharp. The same field lights drifting dust. Changing a swatch or dimmer updates the scene without rebuilding the volume or shadow maps.
 
 ## Rebuild lighting
 
@@ -57,7 +69,7 @@ The baking tools use installed Chrome through Playwright. They were tested with 
 
 ## Verification
 
-Run `npm test` with the production server running. Set URL to the preview's root HTTPS address to verify a remote instance instead. The tests compare the served files with dist byte for byte, exercise the stairs, tour, camera, mobile multitouch and lighting switches, check frame differences, and report browser and WebGL errors. The mobile check runs in Chrome emulation.
+Run `npm test` with the production server running. Set URL to the preview's root HTTPS address to verify a remote instance instead. The tests compare served files with dist byte for byte and exercise the stairs, tour, camera, mobile multitouch and lighting switches. They also check each lighting circuit, custom mix links, daylight restoration, reflection stability in both modes and browser errors. The mobile check runs in Chrome emulation.
 
 ## Surfaces and credits
 

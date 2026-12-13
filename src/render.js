@@ -3,9 +3,15 @@ import { EffectComposer, RenderPass, Pass, BloomEffect, BlendFunction } from 'po
 import { GodraysPass, GodraysUpsampleQuality } from 'three-good-godrays'
 import { sunDir } from './building.js'
 import { OcclusionPass } from './occlusion.js'
+import { HazePass } from './haze.js'
 import { surfaces } from './surfaces.js'
+import { hallProbes } from './metals.js'
+import { localLights, fieldShader } from './local-light.js'
+import { lampDefaults } from './fixtures.js'
 
 export const defaults = {
+  night: false,
+  ...lampDefaults,
   gi: true,
   ao: true,
   shafts: true,
@@ -66,7 +72,7 @@ export async function makeView(canvas, options, progress) {
   composer.addPass(new RenderPass(scene, camera))
   const occlusion = new OcclusionPass(camera, options, small)
   composer.addPass(occlusion)
-  const shafts = new GodraysPass(sun, camera, {
+  const daylight = {
     color: new T.Color(1.46, 0.94, 0.46),
     density: 0.0086,
     maxDensity: 0.51,
@@ -76,12 +82,46 @@ export async function makeView(canvas, options, progress) {
     upsampleQuality: GodraysUpsampleQuality.LOW,
     blur: true,
     gammaCorrection: false,
-  })
+  }
+  const shafts = new GodraysPass(sun, camera, daylight)
   composer.addPass(shafts)
   const film = new Film(camera, options, sun)
   composer.addPass(film)
   const direction = new T.Vector3(),
     up = new T.Vector3()
+  const probe = hallProbes({ renderer, scene, mats, shared }, small)
+  let lighting, skyMode, haze
+  function prepare() {
+    lighting = localLights(renderer, scene, mats, small)
+    haze = new HazePass(camera, shared, lighting.uniforms, small)
+    composer.addPass(haze, composer.passes.indexOf(film))
+    addDust(scene, shared, small, sun, lighting.uniforms)
+  }
+  function changeSky(night) {
+    shared.night.value = night ? 1 : 0
+    shared.skyTint.value.setRGB(...(night ? [0.014, 0.038, 0.105] : [1, 1, 1]))
+    sun.color.setRGB(...(night ? [0.21, 0.48, 1] : [1, 0.742, 0.448]))
+    sun.intensity = night ? 0.48 : 14
+    skyLight.color.setHex(night ? 0x699cfc : 0xc0d9fc)
+    skyLight.groundColor.setHex(night ? 0x605674 : 0xe5ac75)
+    skyLight.intensity = night ? 0.126 : 0.5
+    scene.fog.color.setRGB(...(night ? [0.008, 0.015, 0.037] : [0.12, 0.148, 0.19]))
+    scene.fog.density = night ? 0.021 : 0.0105
+    mats.glass.color.setHex(night ? 0x375681 : 0x9ca49a)
+    shafts.setParams(
+      night ? { ...daylight, color: new T.Color(0.021, 0.065, 0.145), density: 0.011 } : daylight,
+    )
+    // Keep switchable sources out of the static sky capture. They light
+    // the metal directly and remain editable even after the probe is cached.
+    torch.intensity = 0
+    shared.reflections.value = 0
+    shared.gi.value = shared.ao.value = 1
+    if (night) lighting.prepare()
+    lighting.update(options, 0, false)
+    probe(night)
+    film.first = true
+    skyMode = night
+  }
   function resize() {
     const w = innerWidth,
       h = innerHeight
@@ -99,6 +139,8 @@ export async function makeView(canvas, options, progress) {
     film.material.uniforms.px.value.set(1 / width, 1 / height)
   }
   function draw(time, dt) {
+    if (skyMode !== options.night) changeSky(options.night)
+    lighting.update(options, time, options.night)
     shared.gi.value = options.gi ? 1 : 0
     shared.ao.value = options.ao ? 1 : 0
     shared.timer.value = time
@@ -106,8 +148,9 @@ export async function makeView(canvas, options, progress) {
     shared.metalReflections.value = options.metalReflections ? 1 : 0
     occlusion.enabled = options.ao
     shafts.enabled = options.shafts
-    skyLight.intensity = options.gi ? 0.57 : 0.155
-    torch.intensity = options.torch ? 168 : 0
+    haze.enabled = options.night && options.shafts
+    skyLight.intensity = (options.gi ? 0.57 : 0.155) * (options.night ? 0.225 : 1)
+    torch.intensity = options.torch ? (options.night ? 52 : 168) : 0
     camera.updateMatrixWorld(true)
     if (options.reflections) {
       // The floor is our only surface below all the geometry. Hide it in the
@@ -136,25 +179,33 @@ export async function makeView(canvas, options, progress) {
     film.time = time
     composer.render(dt)
   }
-  addDust(scene, shared, small, sun)
   resize()
   addEventListener('resize', resize)
-  return { renderer, scene, camera, draw, resize, mats, shared }
+  return { renderer, scene, camera, draw, resize, mats, shared, prepare }
 }
 
-function addDust(scene, shared, small, sun) {
+function addDust(scene, shared, small, sun, lights) {
   const pos = []
   for (let i = 0; i < (small ? 4500 : 9400); i++)
     pos.push(-7.93 + Math.random() * 15.6, 0.02 + Math.random() * 7.8, Math.random() * 34 - 17)
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   const m = new T.ShaderMaterial({
-    uniforms: { time: shared.timer, projector: u(sun.shadow.matrix), shadowTex: u(null) },
+    uniforms: {
+      time: shared.timer,
+      projector: u(sun.shadow.matrix),
+      shadowTex: u(null),
+      night: shared.night,
+      lightField: lights.lightField,
+      circuit: lights.circuit,
+    },
     transparent: true,
     blending: T.AdditiveBlending,
     depthWrite: false,
     vertexShader: `
-    uniform float time;uniform mat4 projector; uniform highp sampler2D shadowTex;
+    ${fieldShader}
+    uniform float time,night;uniform mat4 projector; uniform highp sampler2D shadowTex;
+    varying vec3 tint;
     varying float alpha;
     void main(){
       vec3 p=position;
@@ -166,8 +217,13 @@ function addDust(scene, shared, small, sun) {
       gl_Position=projectionMatrix*view;
       gl_PointSize=clamp(14./-view.z,1.,6.);
       alpha=light*smoothstep(.3,1.85,-view.z)*(1.-smoothstep(4.,14.,-view.z))*(.12+.09*sin(id*81.3+time));
+      tint=vec3(1.,.79,.44);
+      if(night>.5){
+        tint=vec3(.04,.11,.24)*light+min(localLight(p)*.37,vec3(1.));
+        alpha=smoothstep(.35,1.8,-view.z)*(1.-smoothstep(5.,15.,-view.z))*(.082+.06*sin(id*81.3+time));
+      }
     }`,
-    fragmentShader: `varying float alpha;void main(){gl_FragColor=vec4(1.,.79,.44,alpha*(1.-smoothstep(.07,.5,distance(gl_PointCoord,vec2(.5)))));}`,
+    fragmentShader: `varying vec3 tint; varying float alpha;void main(){gl_FragColor=vec4(tint,alpha*(1.-smoothstep(.07,.5,distance(gl_PointCoord,vec2(.5)))));}`,
   })
   const dust = new T.Points(g, m)
   dust.frustumCulled = false
@@ -239,6 +295,7 @@ class Film extends Pass {
         solar: u(new T.Vector3()),
         frame: u(null),
         halo: u(null),
+        bloomGain: u(0),
         reading: u(null),
         time: u(0),
         lens: u(1),
@@ -250,7 +307,7 @@ class Film extends Pass {
       varying float transmission;
       uniform vec3 solar;
       uniform sampler2D frame,halo,reading;
-      uniform float time,lens,ev;uniform vec2 px;varying vec2 v;
+      uniform float time,lens,ev,bloomGain;uniform vec2 px;varying vec2 v;
       vec3 shoulder(vec3 x){return clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.);}
       void main(){
         vec2 d=v-.5;
@@ -261,7 +318,7 @@ class Film extends Pass {
         if(lens>.01){raw.r=texture2D(frame,st+off).r;raw.b=texture2D(frame,st-off).b;}
         vec3 glow=texture2D(halo,st).rgb;
         float e=texture2D(reading,vec2(.5)).r*exp2(ev);
-        vec3 l=(raw+.078*glow)*e*mix(1.,1.-.52*pow(r,1.42),lens);
+        vec3 l=(raw+bloomGain*glow)*e*mix(1.,1.-.52*pow(r,1.42),lens);
         if(lens>.01&&transmission>.0&&solar.z>0.){
           vec2 offset=(st-solar.xy)*vec2(px.y/px.x,1.);
           float distance2=dot(offset,offset);
@@ -310,11 +367,12 @@ class Film extends Pass {
     p.solarDepth.value = this.sun.shadow.map.depthTexture
     p.lightCoord.value.copy(this.eye.position).applyMatrix4(this.sun.shadow.matrix)
     const sun = p.solar.value.copy(sunDir).transformDirection(this.eye.matrixWorldInverse)
-    const visible = sun.z < -0.01
+    const visible = !this.opts.night && sun.z < -0.01
     if (visible) sun.applyMatrix4(this.eye.projectionMatrix).multiplyScalar(0.5).addScalar(0.5)
     sun.z = visible ? 1 : 0
     p.frame.value = input.texture
     p.halo.value = this.bloom.texture
+    p.bloomGain.value = this.opts.night ? 0.165 : 0.078
     p.reading.value = this.adapt[0].texture
     p.ev.value = this.opts.exposure
     p.time.value = this.time

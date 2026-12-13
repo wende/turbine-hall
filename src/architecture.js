@@ -1,3 +1,4 @@
+import { pendantHeight } from './fixtures.js'
 import * as T from 'three'
 import { bays, fanY } from './building.js'
 
@@ -120,7 +121,7 @@ export function structure(w) {
     }
     if (z > -17 && z < 17) {
       for (const x of [-3.45, 2]) {
-        const y = 7.65 + rand() * 0.83
+        const y = pendantHeight(x, z, 7.65 + rand() * 0.83)
         wire(
           'black',
           [

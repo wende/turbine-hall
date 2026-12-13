@@ -64,6 +64,8 @@ export async function surfaces(scene, small, progress) {
     minFilter: T.LinearMipmapLinearFilter,
   })
   const shared = {
+    night: { value: 0 },
+    skyTint: { value: new T.Color(1, 1, 1) },
     gi: { value: 1 },
     ao: { value: 1 },
     groundMap: { value: ground },
@@ -129,6 +131,8 @@ export async function surfaces(scene, small, progress) {
         uniform sampler2D grunge,damage,mineral,mirrorMap,wave,groundMap;
         uniform mat4 mirrorVP;
         uniform float timer,gi,reflections,ao;
+        uniform vec3 skyTint;
+        uniform float night;
         ` +
         shader.fragmentShader
           .replace('#include <shadowmap_pars_fragment>', penumbra)
@@ -147,7 +151,7 @@ export async function surfaces(scene, small, progress) {
             '#include <lights_fragment_maps>',
             T.ShaderChunk.lights_fragment_maps.replace(
               'lightMapTexel.rgb * lightMapIntensity',
-              '4.0 * lightMapTexel.rgb * lightMapTexel.rgb * lightMapIntensity * gi',
+              '4.0 * lightMapTexel.rgb * lightMapTexel.rgb * lightMapIntensity * gi * skyTint',
             ),
           )
           .replace(
@@ -220,10 +224,10 @@ export async function surfaces(scene, small, progress) {
     new T.ShaderMaterial({
       side: T.BackSide,
       depthWrite: false,
-      uniforms: { pano: { value: outside }, sunDir: { value: sunDir } },
+      uniforms: { pano: { value: outside }, sunDir: { value: sunDir }, night: shared.night },
       vertexShader: `varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);}`,
       fragmentShader: `
-    varying vec3 dir; uniform sampler2D pano;uniform vec3 sunDir;
+    varying vec3 dir; uniform sampler2D pano;uniform vec3 sunDir;uniform float night;
     void main(){
       vec3 d=normalize(dir);
       vec2 st=vec2(atan(d.z,d.x)*.15915494+.61,.512+asin(d.y)*.188);
@@ -231,6 +235,12 @@ export async function surfaces(scene, small, progress) {
       float s=max(0.,dot(d,sunDir));
       vec3 sky=outside*(vec3(2.7,3.2,4.1)+pow(s,7.)*vec3(3.4,2.2,.9));
       sky+=vec3(.19,.245,.31)+vec3(1.,.72,.38)*(pow(s,158.)*1.6+pow(s,3000.)*4.+52.*smoothstep(.99989,.99998,s));
+      if(night>.5){
+        float horizon=exp(-3.4*max(0.,d.y));
+        float cloud=dot(outside,vec3(.21,.72,.07));
+        sky=vec3(.004,.012,.038)+vec3(.052,.126,.23)*(cloud+.09)*(.59+horizon);
+        sky+=vec3(.25,.55,1.)*(.165*pow(s,15.)+.38*pow(s,155.)+.72*pow(s,1700.)+7.*smoothstep(.99984,.99987,s));
+      }
       gl_FragColor=vec4(sky,1.);
     }`,
     }),
@@ -272,8 +282,9 @@ const wetMask = `
                   length((low-vec2(-2.87,-3.6))*vec2(.38,.33)));
   pools=min(pools,length((low-vec2(-.37,-11.5))*vec2(.53,.65)));
   pools=min(pools,length((low-vec2(-1.3,12.55))*vec2(.68,.4)));
+  if(night>.5) pools=min(pools,length((low-vec2(-.52,9.21))*vec2(.87,1.14)));
   height-=.094*(1.-smoothstep(.41,1.42,pools));
-  float water=1.-smoothstep(.478,.507,height);
+  float water=1.-smoothstep(.478,.507,height-.012*night);
   float wet=1.-smoothstep(.468,.574,height);
   float blocked=texture2D(groundMap,p/vec2(16.,35.)+.5).r;
   float floorVisibility=pow(1.-.94*blocked*ao,1.65);
@@ -300,7 +311,7 @@ const planar = `
       ripple+=delta/max(.012,radius)*sin(waveFront*56.)*ring;
     }
     st+=.0068*ripple*water;
-    float F=.06+.91*pow(1.-clamp(normalize(cameraPosition-worldP).y,0.,1.),4.6);
+    float F=.06+.91*pow(1.-clamp(normalize(cameraPosition-worldP).y,0.,1.),4.6-1.6*night);
     vec3 shine=textureLod(mirrorMap,st,mix(4.2,.11,water)+.36*joint).rgb;
     float amount=wet*mix(.19,.96,water)*F*mix(floorVisibility,1.,.75*water);
     outgoingLight=mix(outgoingLight,shine,amount*reflections);

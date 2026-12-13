@@ -9,13 +9,13 @@
     <meta name="theme-color" content="#161918" />
     <meta
       name="description"
-      content="Walk through an abandoned turbine hall in the last light of day. A real-time lighting experiment."
+      content="Walk through an abandoned turbine hall at sunset or after dark. Mix the colors of the lanterns, work lights and signal lamps in real time."
     />
     <title>Turbine Hall</title>
     <meta property="og:title" content="Turbine Hall" />
     <meta
       property="og:description"
-      content="Walk through an abandoned turbine hall in the last light of day."
+      content="Explore an abandoned turbine hall in the last light of day or under the glow of sodium lanterns."
     />
     <meta property="og:image" content="https://turbine-hall.vercel.app/hall.jpg" />
     <meta
@@ -23,7 +23,7 @@
       content="Light pours through the arched windows onto a red turbine and the flooded floor."
     />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="icon" href="/mark.svg" />
+    <link rel="icon" href="./public/mark.svg?inline" />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body data-mode="home">
@@ -35,6 +35,25 @@
       <button id="retry" hidden>Try again</button>
     </div>
     <main id="viewer" hidden>
+      <nav id="lighting" aria-label="Time of day">
+        <div class="pill" id="sky">
+          <button id="day" title="Day (N)" aria-label="Day" aria-pressed="true"><span>Day</span></button>
+          <button id="night" title="Night (N)" aria-label="Night" aria-pressed="false">
+            <span>Night</span>
+          </button>
+        </div>
+        <button
+          id="lights"
+          class="pill"
+          title="Mix lights (C)"
+          aria-label="Mix lights"
+          aria-controls="mixer"
+          aria-expanded="false"
+          hidden
+        >
+          <span id="swatches" aria-hidden="true"></span><span>Lights</span>
+        </button>
+      </nav>
       <nav id="toolbar" aria-label="Viewer">
         <button class="round" id="sound" aria-label="Sound" title="Sound" aria-pressed="false"></button>
         <button
@@ -73,7 +92,8 @@
       </div>
       <div id="help" class="pill">
         <span class="desktop"
-          ><kbd>WASD</kbd> Walk <kbd>Mouse</kbd> Look <kbd>F</kbd> Flashlight <kbd>Esc</kbd> Menu</span
+          ><kbd>WASD</kbd> Walk <kbd>Mouse</kbd> Look <kbd>N</kbd> Day / Night <kbd>F</kbd> Flashlight
+          <kbd>Esc</kbd> Menu</span
         >
         <span class="touch">Left thumb to walk · Right thumb to look</span>
       </div>
@@ -85,6 +105,19 @@
         aria-label="Flashlight"
         aria-pressed="false"
       ></button>
+      <aside id="mixer" aria-label="Night lights" hidden>
+        <header>
+          <h2>Night lights</h2>
+          <button id="closeMixer" class="round" aria-label="Close mixer"></button>
+        </header>
+        <div id="dimmers"></div>
+        <div id="looks" role="group" aria-label="Lighting presets">
+          <button data-look="default">Default</button>
+          <button data-look="sodium">Sodium</button>
+          <button data-look="neon">Neon</button>
+          <button data-look="moon">Moon</button>
+        </div>
+      </aside>
       <aside id="panel" aria-label="Lighting controls" hidden>
         <header>
           <h2>Light &amp; lens</h2>

@@ -7,6 +7,7 @@ import { PerspectiveCamera } from 'three'
 import { workshop } from '../src/fabrication.js'
 import { structure } from '../src/architecture.js'
 import { equipment } from '../src/machines.js'
+import { fixtures, circuits } from '../src/fixtures.js'
 
 globalThis.innerWidth = 1280
 globalThis.innerHeight = 768
@@ -15,6 +16,7 @@ const walker = new Walker({ camera: new PerspectiveCamera() }, [], () => {})
 const w = workshop()
 structure(w)
 equipment(w)
+fixtures(w)
 walker.blocks = w.colliders
 walker.pos.set(3.75, 1.63, 11.3)
 walker.begin()
@@ -68,7 +70,7 @@ async function open(touch) {
   p.on('response', (r) => {
     if (r.status() >= 400) errors.push(r.url() + ' ' + r.status())
   })
-  await p.goto(url + (touch ? '?test&view=5' : ''))
+  await p.goto(url + (touch ? '?test&night&view=5' : ''))
   await p.waitForSelector('body[data-ready=true]', { timeout: 35000 })
   await p.evaluate(() => document.fonts.ready)
   console.log(
@@ -88,6 +90,56 @@ async function shot(p, name) {
 }
 function difference(a, b) {
   return a.reduce((s, n, i) => s + Math.abs(n - b[i]), 0) / a.length
+}
+async function checkNight(p) {
+  const day = await shot(p, 'day')
+  await p.keyboard.press('n')
+  assert.equal(await p.locator('#night').getAttribute('aria-pressed'), 'true')
+  const night = await shot(p, 'night')
+  assert(difference(day, night) > 16, 'night changes the illumination')
+  await p.keyboard.press('c')
+  await p.locator('#mixer').waitFor({ state: 'visible' })
+  await shot(p, 'mixer')
+  for (const { key } of circuits) {
+    const dimmer = p.locator('#' + key)
+    await dimmer.fill('0')
+    await p.locator('#closeMixer').click()
+    const changed = await shot(p, 'without-' + key)
+    const delta = difference(night, changed)
+    console.log(key, 'mean pixel difference', delta.toFixed(2))
+    assert(delta > 0.45, key + ' lights the scene')
+    await p.locator('#lights').click()
+    await dimmer.fill('100')
+  }
+  await p.locator('[data-look="neon"]').click()
+  assert.equal(new URL(p.url()).searchParams.get('look'), 'neon')
+  await p.locator('#closeMixer').click()
+  const neon = await shot(p, 'neon')
+  assert(difference(night, neon) > 6, 'preset changes the scene')
+  await p.locator('#lights').click()
+  await p.locator('#workColor').fill('#41ff28')
+  await p.locator('#signal').fill('42')
+  await p.reload()
+  await p.waitForSelector('body[data-ready=true]', { timeout: 35000 })
+  assert.equal(await p.locator('#workColor').inputValue(), '#41ff28')
+  assert.equal(await p.locator('#signal').inputValue(), '42')
+  await p.locator('#lights').click()
+  await p.locator('[data-look="moon"]').click()
+  for (const { key } of circuits) assert.equal(await p.locator('#' + key).inputValue(), '0')
+  await p.locator('#settings').click()
+  assert(await p.locator('#mixer').isHidden())
+  await p.locator('#reset').click()
+  for (const { key, color } of circuits) {
+    assert.equal(await p.locator('#' + key + 'Color').inputValue(), color)
+    assert.equal(await p.locator('#' + key).inputValue(), '100')
+  }
+  await p.locator('#close').click()
+  assert.equal(await p.locator('#night').getAttribute('aria-pressed'), 'true')
+  await p.locator('#day').click()
+  assert(await p.locator('#lights').isHidden())
+  assert(!new URL(p.url()).searchParams.has('night'))
+  const restored = await shot(p, 'restored')
+  assert(difference(day, restored) < 4, 'daylight restored after switching')
 }
 async function checkReflections(page) {
   const [moved, returned] = await page.evaluate(() => {
@@ -150,6 +202,7 @@ try {
   }
   await p.locator('#next').click()
   assert.equal(await p.locator('#number').textContent(), '01')
+  await checkNight(p)
   await p.locator('#settings').click()
   await p.locator('#quality').selectOption('0')
   await p.locator('#gi').click()
@@ -183,11 +236,27 @@ try {
   await p.close()
   const m = await open(true)
   assert.equal(await m.locator('#number').textContent(), '05')
+  assert.equal(await m.locator('#night').getAttribute('aria-pressed'), 'true')
+  await shot(m, 'phone-night-machine')
+  await m.locator('#lights').tap()
+  await m.locator('[data-look="sodium"]').tap()
+  assert.equal(new URL(m.url()).searchParams.get('view'), '5')
+  assert.equal(await m.locator('#work').inputValue(), '0')
+  await shot(m, 'phone-mixer')
+  await m.locator('[data-look="default"]').tap()
+  await m.locator('#closeMixer').tap()
+  await checkReflections(m)
+  await m.locator('#day').tap()
+  await m.locator('#prev').tap()
+  assert.equal(new URL(m.url()).searchParams.get('view'), '5')
   await shot(m, 'phone-machine')
   await m.locator('#next').tap()
   await shot(m, 'mobile')
   await checkReflections(m)
   await m.locator('#enter').tap()
+  await m.locator('#night').tap()
+  assert.equal(await m.locator('#night').getAttribute('aria-pressed'), 'true')
+  assert(!new URL(m.url()).searchParams.has('view'))
   const session = await m.context().newCDPSession(m)
   const input = (type, touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints })
   const pose = () =>

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { desktopViews, eye } from './building.js'
+import { desktopViews, portraitViews, eye } from './building.js'
 const clamp = T.MathUtils.clamp
 
 export class Walker {
@@ -22,11 +22,12 @@ export class Walker {
     this.snap(0)
   }
   snap(i) {
-    const data = desktopViews[i]
+    const portrait = innerWidth < innerHeight
+    const data = (portrait && portraitViews[i]) || desktopViews[i]
     this.pos.fromArray(data)
     this.yaw = Math.atan2(data[0] - data[3], data[2] - data[5])
     this.pitch = Math.atan2(data[4] - data[1], Math.hypot(data[0] - data[3], data[2] - data[5]))
-    if (innerWidth < innerHeight && i === 0) this.yaw += 0.019
+    if (portrait && i === 0) this.yaw += 0.019
     this.stop()
     this.place()
   }

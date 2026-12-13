@@ -1,19 +1,10 @@
 import * as T from 'three'
-import { rng, bays, machines } from './building.js'
-import { merge } from './building.js'
+import { rng, machines } from './building.js'
 
 export function dressing(w, scene) {
   const { box, bar, pipe, wire, hoop, part, block, rand } = w
   const PI = Math.PI,
     turn = PI * 2
-  const shades = []
-  const shade = (x, z, rx, rz, a = 0, y = 0.007) => {
-    const g = new T.PlaneGeometry(rx * 2, rz * 2)
-      .rotateX(-PI / 2)
-      .rotateY(a)
-      .translate(x, y, z)
-    shades.push(g)
-  }
   function barrel(x, z, c, y = 0) {
     pipe('metal', [x, y + 0.027, z], [x, y + 0.896, z], 0.314, c, 24)
     for (const dy of [0.033, 0.279, 0.62, 0.9])
@@ -25,7 +16,6 @@ export function dressing(w, scene) {
     pipe('metal', [x, y + 0.33, z], [x, y + 0.51, z], 0.317, 0xe3ceae, 24)
     if (!y) {
       block(x, z, 0.65, 0.65)
-      shade(x, z, 0.62, 0.6)
     }
   }
   function pallet(x, z, y, a) {
@@ -44,7 +34,6 @@ export function dressing(w, scene) {
     for (let j = 0; j < 7; j++) place(j * 0.203 - 0.61, 0.148, 0, 0.159, 0.05, 1.17)
     for (const j of [-0.479, 0, 0.479]) place(0, 0.068, j, 1.38, 0.118, 0.089)
     if (!y) {
-      shade(x, z, 1.34, 0.99, a)
       block(x, z, 1.26, 1)
     }
   }
@@ -70,12 +59,6 @@ export function dressing(w, scene) {
     for (let i = 0; i < 16; i++)
       hoop('black', [x, h * 0.16 + i * 0.045 * h, z], (0.778 + 0.008 * rand()) * r, 0.025, 'y', undefined, 24)
     block(x, z, 1.77 * r, 1.77 * r)
-    shade(x, z, r * 1.5, r * 1.65)
-  }
-  for (const z of machines) shade(3.12, z, 2.77, 3.54)
-  for (const z of bays) {
-    shade(-7.12, z, 1.95, 4)
-    for (const x of [-7.36, 4.78]) shade(x, z + 2.42, 1.35, 1.4)
   }
   const red = 0xb63e2d,
     turq = 0x488579,
@@ -107,7 +90,6 @@ export function dressing(w, scene) {
       0xeaad7e,
       28,
     )
-  shade(-4.65, 8.32, 0.68, 0.984)
   block(-4.65, 8.32, 0.84, 1)
   reel(-3.71, 7.16, 0.65)
   reel(-5.3, -9.6, 0.815)
@@ -202,7 +184,6 @@ export function dressing(w, scene) {
         [0xd7d5c6, 0x64594e, 0x8c7c78, 0xc38963][i % 4],
         s * 0.93,
       )
-    if (s > 0.066) shade(x, z, s * 1.75, s * 1.33)
   }
   // Windblown ivy. Individual bent, tapered leaves catch the light edge-on.
   function leaf(x, y, z, s, a, tilt, col) {
@@ -296,20 +277,7 @@ export function dressing(w, scene) {
       }
     }
   }
-  const g = merge(shades)
-  const contact = new T.Mesh(
-    g,
-    new T.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      vertexShader:
-        'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader:
-        'varying vec2 v;void main(){float a=1.-smoothstep(.07,.5,length(v-.5));gl_FragColor=vec4(.001,.001,.001,a*a*.79);}',
-    }),
-  )
-  scene.add(contact)
-  stencils(scene)
+  if (scene) stencils(scene)
 }
 
 function stencils(scene) {

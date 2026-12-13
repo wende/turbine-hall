@@ -2,12 +2,15 @@ import * as T from 'three'
 import { EffectComposer, RenderPass, Pass, BloomEffect, BlendFunction } from 'postprocessing'
 import { GodraysPass, GodraysUpsampleQuality } from 'three-good-godrays'
 import { sunDir } from './building.js'
+import { OcclusionPass } from './occlusion.js'
 import { surfaces } from './surfaces.js'
 
 export const defaults = {
   gi: true,
+  ao: true,
   shafts: true,
   reflections: true,
+  metalReflections: true,
   lens: true,
   exposure: 0,
   torch: false,
@@ -61,6 +64,8 @@ export async function makeView(canvas, options, progress) {
     multisampling: small ? 0 : Math.min(4, renderer.capabilities.maxSamples),
   })
   composer.addPass(new RenderPass(scene, camera))
+  const occlusion = new OcclusionPass(camera, options, small)
+  composer.addPass(occlusion)
   const shafts = new GodraysPass(sun, camera, {
     color: new T.Color(1.46, 0.94, 0.46),
     density: 0.0086,
@@ -95,8 +100,11 @@ export async function makeView(canvas, options, progress) {
   }
   function draw(time, dt) {
     shared.gi.value = options.gi ? 1 : 0
+    shared.ao.value = options.ao ? 1 : 0
     shared.timer.value = time
     shared.reflections.value = options.reflections ? 1 : 0
+    shared.metalReflections.value = options.metalReflections ? 1 : 0
+    occlusion.enabled = options.ao
     shafts.enabled = options.shafts
     skyLight.intensity = options.gi ? 0.57 : 0.155
     torch.intensity = options.torch ? 168 : 0

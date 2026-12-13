@@ -7,6 +7,7 @@
     "dev": "vite --host 127.0.0.1",
     "build": "vite build && node tools/phone.mjs",
     "bake": "node tools/bake.mjs",
+    "bake:ao": "node tools/bake.mjs --ground",
     "test": "node tools/check.mjs",
     "serve": "node tools/serve.mjs",
     "format": "prettier --write src tools index.html"

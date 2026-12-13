@@ -1,4 +1,6 @@
 import { makeView, defaults } from './render.js'
+import { desktopViews } from './building.js'
+import { captureHall } from './metals.js'
 import { workshop } from './fabrication.js'
 import { structure } from './architecture.js'
 import { equipment } from './machines.js'
@@ -54,6 +56,7 @@ async function boot() {
   equipment(w)
   dressing(w, view.scene)
   w.assemble()
+  captureHall(view, matchMedia('(pointer:coarse)').matches)
   el('progress').value = 0.94
   const sound = acoustics()
   const walker = new Walker(view, w.colliders, sound.step)
@@ -98,13 +101,20 @@ async function boot() {
     showPanel(false)
     el('enter').querySelector('span').textContent = hasMoved ? 'Resume' : 'Explore'
   }
+  const count = desktopViews.length
+  el('total').textContent = String(count).padStart(2, '0')
   function set(i) {
-    shot = (i + 4) % 4
+    shot = (i + count) % count
     el('number').textContent = '0' + (shot + 1)
     hasMoved = false
     screen('home')
     walker.snap(shot)
   }
+  const initial = Number(new URLSearchParams(location.search).get('view'))
+  if (Number.isInteger(initial) && initial >= 1 && initial <= count) set(initial - 1)
+  addEventListener('resize', () => {
+    if (mode === 'home' && !hasMoved) walker.snap(shot)
+  })
   function lock() {
     if (!canvas.requestPointerLock || matchMedia('(pointer:coarse)').matches) return
     try {
@@ -170,7 +180,15 @@ async function boot() {
   document.addEventListener('fullscreenchange', () =>
     icon('full', document.fullscreenElement ? 'exit' : 'full'),
   )
-  const switches = { KeyG: 'gi', KeyV: 'shafts', KeyF: 'torch', KeyR: 'reflections', KeyB: 'lens' }
+  const switches = {
+    KeyG: 'gi',
+    KeyO: 'ao',
+    KeyV: 'shafts',
+    KeyF: 'torch',
+    KeyR: 'reflections',
+    KeyM: 'metalReflections',
+    KeyB: 'lens',
+  }
   function controls() {
     for (const k of Object.values(switches)) el(k).checked = options[k]
     el('lamp').setAttribute('aria-pressed', String(options.torch))
@@ -220,7 +238,7 @@ async function boot() {
     if (mode === 'home') {
       if (!e.repeat && code === 'ArrowRight') set(shot + 1)
       if (!e.repeat && code === 'ArrowLeft') set(shot - 1)
-      if (!e.repeat && /^Digit[1-4]$/.test(code)) set(+code.at(-1) - 1)
+      if (!e.repeat && /^Digit[1-9]$/.test(code) && +code.at(-1) <= count) set(+code.at(-1) - 1)
       if (['KeyW', 'KeyS', 'KeyA', 'KeyD'].includes(code)) walk(false)
     }
     if (mode === 'tour' && code === 'Space' && e.target.tagName !== 'BUTTON') {

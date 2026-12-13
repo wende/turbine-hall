@@ -49,6 +49,34 @@ export function workshop(scene, materials) {
   }
   function pipe(k, a, b, r, c, segments = 12, r2 = r) {
     const len = v(a).distanceTo(v(b))
+    // Turn the shoulders of machined rings and large casings. A real bevel
+    // catches a sliver of light even when the end face is in shadow.
+    if (
+      r === r2 &&
+      segments >= 12 &&
+      (k === 'machined' || (r > 0.3 && ['metal', 'iron', 'enamel'].includes(k)))
+    ) {
+      const d = Math.min(0.019, len * 0.16, r * 0.07)
+      const h = len / 2
+      const profile = [
+        [0, -h],
+        [r - d, -h],
+        [r - d * 0.26, -h + d * 0.26],
+        [r, -h + d],
+        [r, h - d],
+        [r - d * 0.26, h - d * 0.26],
+        [r - d, h],
+        [0, h],
+      ].map(([x, y]) => new T.Vector2(x, y))
+      const g = new T.LatheGeometry(profile, segments)
+      const uv = g.attributes.uv
+      for (let i = 0; i < uv.count; i++) {
+        const { x, y } = profile[i % profile.length]
+        uv.setXY(i, uv.getX(i) * 2 * Math.PI * r, y + Math.sign(y) * (r - x))
+      }
+      part(k, along(g, a, b), c)
+      return
+    }
     const geo = new T.CylinderGeometry(r2, r, len, segments, 1, false)
     const uv = geo.attributes.uv
     for (let i = 0; i < uv.count; i++) {
@@ -70,16 +98,19 @@ export function workshop(scene, materials) {
   function block(x, z, w, d, level = 0) {
     colliders.push({ x, z, rx: w / 2, rz: d / 2, level })
   }
-  function assemble() {
+  function addMesh(key, geometry) {
+    const mat = materials[key]
+    mat.vertexColors = true
+    const mesh = new T.Mesh(geometry, mat)
+    mesh.name = key
+    mesh.receiveShadow = true
+    mesh.castShadow = !mat.transparent && !mat.isMeshBasicMaterial
+    if (mesh.castShadow) mat.shadowSide = T.DoubleSide
+    scene.add(mesh)
+  }
+  function assemble(emit = addMesh) {
     for (const [key, batch] of Object.entries(parts)) {
-      const mat = materials[key]
-      mat.vertexColors = true
-      const mesh = new T.Mesh(merge(batch), mat)
-      mesh.name = key
-      mesh.receiveShadow = true
-      mesh.castShadow = !mat.transparent && !mat.isMeshBasicMaterial
-      if (mesh.castShadow) mat.shadowSide = T.DoubleSide
-      scene.add(mesh)
+      emit(key, merge(batch))
       delete parts[key]
     }
   }

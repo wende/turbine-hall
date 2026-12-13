@@ -11,7 +11,7 @@ export function equipment(w) {
   function valve(x, y, z, r, axis = 'x') {
     const p = (u, v, d = 0) => (axis === 'x' ? [x + d, y + v, z + u] : [x + u, y + v, z + d])
     hoop('metal', [x, y, z], r, 0.021, axis, red)
-    pipe('iron', p(0, 0, -0.055), p(0, 0, 0.052), 0.056)
+    pipe('machined', p(0, 0, -0.055), p(0, 0, 0.052), 0.056, 0xf2c47e, 18)
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * tau
       pipe('metal', p(0, 0), p(r * Math.cos(a), r * Math.sin(a)), 0.013, red, 7)
@@ -20,11 +20,19 @@ export function equipment(w) {
   function dial(x, y, z, r) {
     pipe('iron', [x + 0.078, y, z], [x - 0.062, y, z], r * 1.1, cream, 28)
     pipe('mark', [x - 0.064, y, z], [x - 0.073, y, z], r, 0xd4c59d, 28)
-    hoop('metal', [x - 0.073, y, z], r, 0.015, 'x', mid, 24)
+    hoop('machined', [x - 0.073, y, z], r, 0.015, 'x', 0xf7cf8e, 32)
+    pipe('machined', [x - 0.078, y, z], [x - 0.09, y, z], r * 0.096, 0xffc46d)
     for (let i = 0; i <= 18; i++) {
       const a = -0.77 * Math.PI + (i * 1.54 * Math.PI) / 18
       const end = (s) => [x - 0.076, y + r * s * Math.cos(a), z + r * s * Math.sin(a)]
-      bar('black', end(0.84), end(i % 3 ? 0.77 : 0.66), 0.006, 0.005)
+      bar(
+        i > 14 ? 'metal' : 'black',
+        end(0.84),
+        end(i % 3 ? 0.77 : 0.66),
+        0.006,
+        0.005,
+        i > 14 ? red : undefined,
+      )
     }
     const a = rand() * 3 - 1.6
     bar(
@@ -45,7 +53,7 @@ export function equipment(w) {
       box('iron', x + dir * 0.82, 0.71, z, 0.26, 0.23, 3.72)
       for (let j = 0; j < 7; j++) {
         const zz = z - 1.59 + j * 0.53
-        pipe('metal', [x + dir * 1.03, 0.63, zz], [x + dir * 1.03, 0.794, zz], 0.058, mid, 6)
+        pipe('machined', [x + dir * 1.03, 0.63, zz], [x + dir * 1.03, 0.794, zz], 0.058, 0xcac6b9, 6)
       }
     }
     const cyl = (k, a, b, r, c, segments = 40, r2) =>
@@ -69,26 +77,37 @@ export function equipment(w) {
       )
     }
     cyl('metal', -0.374, -0.204, 0.78, green)
-    cyl('iron', -0.19, -0.09, 0.486)
+    cyl('machined', -0.19, -0.09, 0.486)
     cyl('yellow', -0.08, 0.235, 0.414)
     for (let i = 0; i < 12; i++) cyl('black', -0.07 + i * 0.024, -0.062 + i * 0.024, 0.418)
     cyl('metal', 0.235, 0.66, 0.624, red, 40, 0.99)
     cyl('metal', 0.66, 1.28, 0.99, red)
     cyl('metal', 1.28, 1.62, 0.99, red, 40, 0.66)
-    for (const dz of [0.62, 0.81, 1.24, 1.58]) cyl('patina', dz, dz + 0.073, dz > 1.5 ? 0.735 : 1.04, cream)
-    cyl('iron', 1.618, 1.745, 0.52)
-    cyl('metal', 1.74, 1.86, 0.365, orange)
+    for (const dz of [0.62, 0.81, 1.24, 1.58]) {
+      const r = dz > 1.5 ? 0.735 : 1.04
+      cyl('patina', dz, dz + 0.073, r, cream, 64)
+      cyl('machined', dz + 0.047, dz + 0.068, r + 0.004, 0xc1bba8, 64)
+    }
+    // Stepped bearing carrier, gasket, retaining ring and oil cap.
+    cyl('iron', 1.618, 1.745, 0.52, undefined, 64)
+    cyl('machined', 1.737, 1.76, 0.397, 0xe4d9c4, 56)
+    cyl('black', 1.759, 1.794, 0.355)
+    cyl('metal', 1.79, 1.883, 0.341, orange, 56)
+    cyl('machined', 1.88, 1.906, 0.266, 0xe2dfd5, 48)
+    cyl('iron', 1.904, 1.971, 0.194)
+    cyl('machined', 1.969, 1.997, 0.132, 0xffc071, 32)
+    cyl('iron', 1.996, 2.013, 0.066, cream, 6)
     for (let i = 0; i < 24; i++) {
       const a = (i * tau) / 24
       const u = x + 0.95 * Math.cos(a),
         v = 1.52 + 0.95 * Math.sin(a)
-      pipe('metal', [u, v, z + 1.31], [u, v, z + 1.415], 0.041, mid, 6)
+      pipe('machined', [u, v, z + 1.31], [u, v, z + 1.39], 0.041, 0xdfd5c1, 6)
       pipe(
-        'iron',
+        'machined',
         [x + 0.43 * Math.cos(a), 1.52 + 0.43 * Math.sin(a), z + 1.68],
         [x + 0.43 * Math.cos(a), 1.52 + 0.43 * Math.sin(a), z + 1.79],
         0.037,
-        mid,
+        0xddd4c6,
         6,
       )
     }
@@ -113,10 +132,10 @@ export function equipment(w) {
     )
     for (let j = 0; j < 3; j++) {
       const xx = x + 0.77 + j * 1.5
-      pipe('iron', [xx, 3.08, z + 1], [xx + 0.124, 3.08, z + 1], 0.339, mid, 20)
+      pipe('machined', [xx, 3.08, z + 1], [xx + 0.124, 3.08, z + 1], 0.339, 0xc5c1b6, 32)
     }
     wire(
-      'patina',
+      'iron',
       [
         [x - 0.64, 1.53, z + 0.96],
         [1.99, 1.53, z + 0.96],
@@ -127,10 +146,11 @@ export function equipment(w) {
       0.151,
       cream,
       20,
-      14,
+      24,
     )
-    for (const h of [0.16, 0.88, 1.02]) pipe('iron', [1.69, h, z + 0.96], [1.69, h + 0.091, z + 0.96], 0.23)
-    pipe('metal', [1.32, 1.05, z + 0.96], [1.64, 1.05, z + 0.96], 0.075, mid)
+    for (const h of [0.16, 0.88, 1.02])
+      pipe('machined', [1.69, h, z + 0.96], [1.69, h + 0.091, z + 0.96], 0.23, 0xc3bcae, 32)
+    pipe('machined', [1.32, 1.05, z + 0.96], [1.64, 1.05, z + 0.96], 0.075, 0xedbc83)
     valve(1.3, 1.05, z + 0.96, 0.259)
     box('iron', 2.55, 1.61, z - 0.91, 0.36, 0.51, 0.73)
     box('enamel', 2.36, 1.61, z - 0.91, 0.067, 0.46, 0.7, green)

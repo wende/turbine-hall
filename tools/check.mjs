@@ -68,7 +68,7 @@ async function open(touch) {
   p.on('response', (r) => {
     if (r.status() >= 400) errors.push(r.url() + ' ' + r.status())
   })
-  await p.goto(url + (touch ? '?test' : ''))
+  await p.goto(url + (touch ? '?test&view=5' : ''))
   await p.waitForSelector('body[data-ready=true]', { timeout: 35000 })
   await p.evaluate(() => document.fonts.ready)
   console.log(
@@ -131,8 +131,14 @@ try {
     count += body.length
   }
   console.log('All', assets.length, 'files match the production build (' + count + ' bytes)')
-  const original = await shot(p, 'entry')
-  for (const key of ['g', 'v', 'r', 'b', 'f']) {
+  let original = await shot(p, 'entry')
+  for (const key of ['g', 'v', 'r', 'b', 'f', 'm', 'o']) {
+    if (key === 'm') {
+      await p.keyboard.press('5')
+      assert.equal(await p.locator('#number').textContent(), '05')
+      await p.waitForTimeout(1000)
+      original = await shot(p, 'machine')
+    }
     await p.keyboard.press(key)
     await p.waitForTimeout(1200)
     const changed = await shot(p, key)
@@ -142,12 +148,19 @@ try {
     await p.keyboard.press(key)
     await p.waitForTimeout(350)
   }
+  await p.locator('#next').click()
+  assert.equal(await p.locator('#number').textContent(), '01')
   await p.locator('#settings').click()
   await p.locator('#quality').selectOption('0')
   await p.locator('#gi').click()
+  await p.locator('#ao').click()
+  await p.locator('#metalReflections').click()
   await shot(p, 'panel')
+  await p.locator('#quality').selectOption('2')
   await p.locator('#reset').click()
   assert(await p.locator('#gi').isChecked())
+  assert(await p.locator('#ao').isChecked())
+  assert(await p.locator('#metalReflections').isChecked())
   await p.locator('#close').click()
   await p.locator('#sound').click()
   await p.locator('#sound').click()
@@ -169,6 +182,9 @@ try {
   await p.locator('#enter').waitFor({ state: 'visible' })
   await p.close()
   const m = await open(true)
+  assert.equal(await m.locator('#number').textContent(), '05')
+  await shot(m, 'phone-machine')
+  await m.locator('#next').tap()
   await shot(m, 'mobile')
   await checkReflections(m)
   await m.locator('#enter').tap()

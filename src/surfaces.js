@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { shadeMetal } from './metals.js'
 import { sunDir } from './building.js'
 
 export async function surfaces(scene, small, progress) {
@@ -47,6 +48,8 @@ export async function surfaces(scene, small, progress) {
     sets[name] = ['c', 'n', 'r'].map((k) => load(root + name + '-' + k + '.webp', k === 'c'))
   }
   const bounce = load('./bounce.webp', false, false)
+  const ground = load('./ground.webp', false, false)
+  ground.anisotropy = 4
   bounce.channel = 2
   bounce.flipY = false
   bounce.generateMipmaps = false
@@ -62,9 +65,12 @@ export async function surfaces(scene, small, progress) {
   })
   const shared = {
     gi: { value: 1 },
+    ao: { value: 1 },
+    groundMap: { value: ground },
     mirrorMap: { value: mirrorRT.texture },
     mirrorVP: { value: new T.Matrix4() },
-    reflections: { value: 1 },
+    reflections: { value: 0 },
+    metalReflections: { value: 1 },
     grunge: { value: sets.cement[2] },
     damage: { value: sets.slabs[0] },
     mineral: { value: sets.cement[0] },
@@ -120,12 +126,23 @@ export async function surfaces(scene, small, progress) {
           )
       shader.fragmentShader =
         `varying vec3 worldP;
-        uniform sampler2D grunge,damage,mineral,mirrorMap,wave;
+        uniform sampler2D grunge,damage,mineral,mirrorMap,wave,groundMap;
         uniform mat4 mirrorVP;
-        uniform float timer,gi,reflections;
+        uniform float timer,gi,reflections,ao;
         ` +
         shader.fragmentShader
           .replace('#include <shadowmap_pars_fragment>', penumbra)
+          .replace(
+            '#include <aomap_fragment>',
+            `
+            #include <aomap_fragment>
+            // Roll off unresolved sun glints before the HDR bloom pyramid.
+            vec3 spec = reflectedLight.directSpecular;
+            float peak = max(spec.r,max(spec.g,spec.b));
+            reflectedLight.directSpecular /= 1. + max(peak-6.,0.)/42.;
+            ${id === 'slabs' ? 'reflectedLight.indirectDiffuse *= floorVisibility;' : ''}
+          `,
+          )
           .replace(
             '#include <lights_fragment_maps>',
             T.ShaderChunk.lights_fragment_maps.replace(
@@ -142,6 +159,7 @@ export async function surfaces(scene, small, progress) {
           ${id === 'slabs' ? wetMask : ''}
         `,
           )
+      shadeMetal(shader, id)
       if (id === 'slabs')
         shader.fragmentShader = shader.fragmentShader.replace(
           '#include <opaque_fragment>',
@@ -160,10 +178,11 @@ export async function surfaces(scene, small, progress) {
   finish('roof', 'corrugated', 0xb69b87, 0.33, 0.9, 1.1, 0.19)
   finish('stone', 'cement', 0xc7bfb4, 0.42, 1.14, 1)
   finish('masonry', 'brick', 0xffeed9, 0.35, 1, 1)
-  finish('patina', 'rust', 0xe8c5a9, 0.52, 0.76, 0.88, 0.21)
-  finish('iron', 'steel', 0x665f58, 0.61, 0.7, 0.74, 0.46)
-  finish('metal', 'steel', 0xe8dfce, 0.68, 0.74, 0.83, 0.21)
-  finish('enamel', 'paint', 0xfff9ec, 0.57, 0.72, 0.69, 0.19)
+  finish('patina', 'rust', 0xe8c5a9, 0.52, 0.64, 0.88, 0.86)
+  finish('iron', 'steel', 0x665f58, 0.61, 0.46, 0.74, 0.85)
+  finish('machined', 'steel', 0xffffff, 1.21, 0.24, 0.38, 0.96)
+  finish('metal', 'steel', 0xf8f4eb, 0.68, 0.45, 0.47, 0.16)
+  finish('enamel', 'paint', 0xfff9ec, 0.57, 0.49, 0.69, 0.08)
   finish('timber', 'timber', 0xb49571, 0.56, 0.6, 1)
   finish('grip', 'tread', 0xa99f8d, 0.76, 0.87, 0.87, 0.23)
   finish('tin', 'corrugated', 0xebdbc6, 0.48, 0.9, 0.95, 0.25)
@@ -175,13 +194,7 @@ export async function surfaces(scene, small, progress) {
     depthWrite: false,
     color: 0x9ca49a,
   })
-  mats.yellow = new T.MeshStandardMaterial({
-    map: sets.steel[0],
-    color: 0xffae38,
-    roughness: 0.65,
-    metalness: 0.27,
-    normalMap: sets.steel[1],
-  })
+  finish('yellow', 'steel', 0xffae38, 0.91, 0.5, 0.51, 0.1)
   mats.leaf = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 0.84 })
   mats.black = new T.MeshStandardMaterial({ color: 0x241e1b, roughness: 0.66 })
   mats.mark = new T.MeshStandardMaterial({ color: 0xf9dfae, roughness: 0.83 })
@@ -262,8 +275,9 @@ const wetMask = `
   height-=.094*(1.-smoothstep(.41,1.42,pools));
   float water=1.-smoothstep(.478,.507,height);
   float wet=1.-smoothstep(.468,.574,height);
-  float contact=smoothstep(.0,.8,min(8.-abs(p.x),17.5-abs(p.y)));
-  diffuseColor.rgb*=mix(.48,1.,contact)*(1.-wet*.57);
+  float blocked=texture2D(groundMap,p/vec2(16.,35.)+.5).r;
+  float floorVisibility=pow(1.-.94*blocked*ao,1.65);
+  diffuseColor.rgb*=1.-wet*.57;
   roughnessFactor=mix(roughnessFactor,.115,water);
 `
 const planar = `
@@ -288,7 +302,7 @@ const planar = `
     st+=.0068*ripple*water;
     float F=.06+.91*pow(1.-clamp(normalize(cameraPosition-worldP).y,0.,1.),4.6);
     vec3 shine=textureLod(mirrorMap,st,mix(4.2,.11,water)+.36*joint).rgb;
-    float amount=wet*mix(.19,.96,water)*F;
+    float amount=wet*mix(.19,.96,water)*F*mix(floorVisibility,1.,.75*water);
     outgoingLight=mix(outgoingLight,shine,amount*reflections);
   }
 `

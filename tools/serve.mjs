@@ -13,6 +13,7 @@ const types = {
   woff: 'font/woff',
   woff2: 'font/woff2',
   webp: 'image/webp',
+  jpg: 'image/jpeg',
 }
 const port = Number(process.env.PORT || 18536)
 createServer(async (req, res) => {

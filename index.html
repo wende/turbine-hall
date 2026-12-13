@@ -12,6 +12,17 @@
       content="Walk through an abandoned turbine hall in the last light of day. A real-time lighting experiment."
     />
     <title>Turbine Hall</title>
+    <meta property="og:title" content="Turbine Hall" />
+    <meta
+      property="og:description"
+      content="Walk through an abandoned turbine hall in the last light of day."
+    />
+    <meta property="og:image" content="https://turbine-hall.vercel.app/hall.jpg" />
+    <meta
+      property="og:image:alt"
+      content="Light pours through the arched windows onto a red turbine and the flooded floor."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="/mark.svg" />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
@@ -47,7 +58,10 @@
         </div>
         <div id="views" aria-label="Camera views">
           <button id="prev" class="round" aria-label="Previous view"></button>
-          <div class="view-no"><strong id="number">01</strong><span></span>04</div>
+          <div class="view-no">
+            <strong id="number">01</strong><span></span>
+            <div id="total"></div>
+          </div>
           <button id="next" class="round" aria-label="Next view"></button>
         </div>
       </section>
@@ -79,8 +93,10 @@
         <label class="ev" for="exposure">Exposure <output id="ev">0 EV</output></label>
         <input id="exposure" type="range" min="-2" max="2" step=".1" value="0" />
         <label>Bounced light <kbd>G</kbd><input type="checkbox" id="gi" checked /></label>
+        <label>Ambient occlusion <kbd>O</kbd><input type="checkbox" id="ao" checked /></label>
         <label>Light shafts <kbd>V</kbd><input type="checkbox" id="shafts" checked /></label>
         <label>Wet reflections <kbd>R</kbd><input type="checkbox" id="reflections" checked /></label>
+        <label>Metal reflections <kbd>M</kbd><input type="checkbox" id="metalReflections" checked /></label>
         <label>Bodycam lens <kbd>B</kbd><input type="checkbox" id="lens" checked /></label>
         <label>Flashlight <kbd>F</kbd><input type="checkbox" id="torch" /></label>
         <label

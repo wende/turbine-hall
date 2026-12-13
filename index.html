@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#161918" />
     <meta
       name="description"
-      content="Walk through an abandoned turbine hall at sunset or after dark. Mix the colors of the lanterns, work lights and signal lamps in real time."
+      content="Explore an abandoned turbine hall at sunset or after dark. Jump through the ruptured floor and climb through a flooded cavern beneath the machinery."
     />
     <title>Turbine Hall</title>
     <meta property="og:title" content="Turbine Hall" />
@@ -92,12 +92,14 @@
       </div>
       <div id="help" class="pill">
         <span class="desktop"
-          ><kbd>WASD</kbd> Walk <kbd>Mouse</kbd> Look <kbd>N</kbd> Day / Night <kbd>F</kbd> Flashlight
-          <kbd>Esc</kbd> Menu</span
+          ><kbd>WASD</kbd> Walk <kbd>Mouse</kbd> Look <kbd>Space</kbd> Jump <kbd>E</kbd> Climb
+          <kbd>F</kbd> Flashlight <kbd>Esc</kbd> Menu</span
         >
         <span class="touch">Left thumb to walk · Right thumb to look</span>
       </div>
       <div id="stick" hidden><div></div></div>
+      <button id="jump" class="round" title="Jump" aria-label="Jump"></button>
+      <button id="interact" class="pill" hidden><kbd></kbd><span></span></button>
       <button
         id="lamp"
         class="round"

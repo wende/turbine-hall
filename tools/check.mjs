@@ -8,6 +8,9 @@ import { workshop } from '../src/fabrication.js'
 import { structure } from '../src/architecture.js'
 import { equipment } from '../src/machines.js'
 import { fixtures, circuits } from '../src/fixtures.js'
+import { dressing } from '../src/patina.js'
+import { breachDistance } from '../src/chasm.js'
+import { checkTraversal } from './traversal.mjs'
 
 globalThis.innerWidth = 1280
 globalThis.innerHeight = 768
@@ -16,8 +19,10 @@ const walker = new Walker({ camera: new PerspectiveCamera() }, [], () => {})
 const w = workshop()
 structure(w)
 equipment(w)
+dressing(w)
 fixtures(w)
 walker.blocks = w.colliders
+checkTraversal(w.colliders)
 walker.pos.set(3.75, 1.63, 11.3)
 walker.begin()
 walker.yaw = 0
@@ -38,6 +43,7 @@ assert(walker.pos.y < 1.8 && walker.pos.z > 10.8, 'downstairs')
 for (let t = 0; t <= 48; t += 0.25) {
   tourPose(walker, t)
   const { x, z } = walker.pos
+  assert(breachDistance(x, z) > 0.25, 'tour stays clear of breach at ' + t)
   for (const body of walker.blocks) {
     if (body.level === 0)
       assert(
@@ -141,8 +147,8 @@ async function checkNight(p) {
   const restored = await shot(p, 'restored')
   assert(difference(day, restored) < 4, 'daylight restored after switching')
 }
-async function checkReflections(page) {
-  const [moved, returned] = await page.evaluate(() => {
+async function checkReflections(page, start = 0) {
+  const [moved, returned] = await page.evaluate((start) => {
     const { shared, set, draw, renderer } = window.demo
     const target = shared.mirrorMap.value.renderTarget
     const { width, height } = target
@@ -155,7 +161,7 @@ async function checkReflections(page) {
       renderer.readRenderTargetPixels(target, 0, 0, width, height, pixels)
       return pixels
     }
-    const first = capture(0)
+    const first = capture(start)
     function changed(view) {
       const pixels = capture(view)
       let count = 0
@@ -165,8 +171,8 @@ async function checkReflections(page) {
       }
       return count / (width * height)
     }
-    return [changed(1), changed(0)]
-  })
+    return [changed(1), changed(start)]
+  }, start)
   console.log('Fraction of reflection pixels changed', { moved, returned })
   assert(moved > 0.25, 'reflection responds to the new viewpoint')
   assert(returned < 0.001, 'reflection contains no remnants of the previous view')
@@ -200,6 +206,11 @@ try {
     await p.keyboard.press(key)
     await p.waitForTimeout(350)
   }
+  await p.locator('#next').click()
+  assert.equal(await p.locator('#number').textContent(), '06')
+  assert.equal(await p.locator('#enter span').textContent(), 'Jump in')
+  await p.locator('#next').click()
+  assert.equal(await p.locator('#number').textContent(), '07')
   await p.locator('#next').click()
   assert.equal(await p.locator('#number').textContent(), '01')
   await checkNight(p)
@@ -246,11 +257,31 @@ try {
   await m.locator('[data-look="default"]').tap()
   await m.locator('#closeMixer').tap()
   await checkReflections(m)
+  await m.locator('#prev').tap()
+  await shot(m, 'cave-phone')
+  await checkReflections(m, 6)
+  await m.locator('#prev').tap()
+  assert.equal(new URL(m.url()).searchParams.get('view'), '6')
+  await m.locator('#enter').tap()
+  await m.waitForFunction(() => window.demo.walker.underground && window.demo.walker.grounded, null, {
+    timeout: 10000,
+  })
+  await shot(m, 'landing')
+  await m.locator('#jump').tap()
+  await m.waitForFunction(() => !window.demo.walker.grounded)
+  await m.waitForFunction(() => window.demo.walker.grounded)
+  await m.keyboard.down('a')
+  await m.waitForFunction(() => window.demo.walker.action() === 'up')
+  await m.keyboard.up('a')
+  await m.locator('#interact').tap()
+  await m.waitForFunction(() => window.demo.walker.action() === 'down', null, { timeout: 12000 })
+  assert.equal(await m.evaluate(() => window.demo.walker.underground), false)
+  await m.locator('#leave').tap()
   await m.locator('#day').tap()
   await m.locator('#prev').tap()
   assert.equal(new URL(m.url()).searchParams.get('view'), '5')
   await shot(m, 'phone-machine')
-  await m.locator('#next').tap()
+  await m.keyboard.press('1')
   await shot(m, 'mobile')
   await checkReflections(m)
   await m.locator('#enter').tap()

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { rng, machines } from './building.js'
+import { breachDistance } from './chasm.js'
 
 export function dressing(w, scene) {
   const { box, bar, pipe, wire, hoop, part, block, rand } = w
@@ -14,9 +15,7 @@ export function dressing(w, scene) {
       pipe('iron', [x + s * 0.2, y + 0.886, z], [x + s * 0.2, y + 0.922, z], i ? 0.033 : 0.056)
     }
     pipe('metal', [x, y + 0.33, z], [x, y + 0.51, z], 0.317, 0xe3ceae, 24)
-    if (!y) {
-      block(x, z, 0.65, 0.65)
-    }
+    block(x, z, 0.65, 0.65, 0, y + 0.91)
   }
   function pallet(x, z, y, a) {
     const place = (dx, dy, dz, w, h, d) =>
@@ -33,9 +32,6 @@ export function dressing(w, scene) {
       )
     for (let j = 0; j < 7; j++) place(j * 0.203 - 0.61, 0.148, 0, 0.159, 0.05, 1.17)
     for (const j of [-0.479, 0, 0.479]) place(0, 0.068, j, 1.38, 0.118, 0.089)
-    if (!y) {
-      block(x, z, 1.26, 1)
-    }
   }
   function reel(x, z, r) {
     const h = r * 1.38
@@ -58,7 +54,7 @@ export function dressing(w, scene) {
     }
     for (let i = 0; i < 16; i++)
       hoop('black', [x, h * 0.16 + i * 0.045 * h, z], (0.778 + 0.008 * rand()) * r, 0.025, 'y', undefined, 24)
-    block(x, z, 1.77 * r, 1.77 * r)
+    block(x, z, 1.77 * r, 1.77 * r, 0, h)
   }
   const red = 0xb63e2d,
     turq = 0x488579,
@@ -90,7 +86,7 @@ export function dressing(w, scene) {
       0xeaad7e,
       28,
     )
-  block(-4.65, 8.32, 0.84, 1)
+  block(-4.65, 8.32, 0.84, 1, 0, 0.66)
   reel(-3.71, 7.16, 0.65)
   reel(-5.3, -9.6, 0.815)
   reel(1.38, 15.46, 0.569)
@@ -103,6 +99,7 @@ export function dressing(w, scene) {
     [-4.62, 15.37, 0.68, 2],
   ]) {
     for (let i = 0; i < count; i++) pallet(x, z, i * 0.172, a + i * 0.12)
+    block(x, z, 1.26, 1, 0, count * 0.172)
   }
   barrel(-5.56, 1.14, light, 0.516)
   for (let i = 0; i < 2; i++) {
@@ -166,8 +163,9 @@ export function dressing(w, scene) {
   // Scattered masonry, fragments of glass, scraps of old paperwork.
   const chunks = new T.DodecahedronGeometry(1, 0)
   for (let i = 0; i < 1280; i++) {
-    const x = i < 830 ? (rand() > 0.34 ? -1 : 1) * (3.45 + rand() * 3.96) : rand() * 13 - 6.5
+    let x = i < 830 ? (rand() > 0.34 ? -1 : 1) * (3.45 + rand() * 3.96) : rand() * 13 - 6.5
     const z = rand() * 33.5 - 16.75
+    if (breachDistance(x, z) < 0.18) x -= 3.9
     const s = 0.014 + Math.pow(rand(), 3) * (i < 830 ? 0.182 : 0.084)
     const h = s * (0.25 + 0.45 * rand())
     if (i % 11 === 0)
@@ -187,6 +185,7 @@ export function dressing(w, scene) {
   }
   // Windblown ivy. Individual bent, tapered leaves catch the light edge-on.
   function leaf(x, y, z, s, a, tilt, col) {
+    if (y < 0.1 && breachDistance(x, z) < 0.14) x += 4.4
     const g = new T.BufferGeometry()
     g.setAttribute(
       'position',

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { shadeMetal } from './metals.js'
 import { sunDir } from './building.js'
+import { cutSlab } from './chasm.js'
 
 export async function surfaces(scene, small, progress) {
   const root = small && import.meta.env.PROD ? './phone/' : './surfaces/'
@@ -77,6 +78,8 @@ export async function surfaces(scene, small, progress) {
     damage: { value: sets.slabs[0] },
     mineral: { value: sets.cement[0] },
     wave: { value: sets.cement[1] },
+    rockDetail: { value: sets.rust[1] },
+    rockColor: { value: sets.rust[0] },
     timer: { value: 0 },
   }
   // Filtering the same cached map sampled by three-good-godrays keeps the
@@ -209,6 +212,7 @@ export async function surfaces(scene, small, progress) {
     for (const k of ['position', 'normal', 'uv', 'uv2'])
       g.setAttribute(k, new T.Float32BufferAttribute(attrs[k], k.startsWith('uv') ? 2 : 3))
     g.setIndex(attrs.index)
+    if (name === 'slabs') cutSlab(g)
     const m = mats[name]
     m.lightMap = bounce
     m.lightMapIntensity = 3.1
@@ -316,4 +320,8 @@ const planar = `
     float amount=wet*mix(.19,.96,water)*F*mix(floorVisibility,1.,.75*water);
     outgoingLight=mix(outgoingLight,shine,amount*reflections);
   }
+  // Cold light escapes between the cracks at the lip of the shaft.
+  float rimDistance=length((worldP.xz-vec2(-.68,-.32))*vec2(.95,1.));
+  float leak=exp(-2.2*max(0.,rimDistance-1.94))*(.85+.15*sin(timer*1.6));
+  outgoingLight+=vec3(.008,.23,.265)*leak*(.58+.42*water);
 `

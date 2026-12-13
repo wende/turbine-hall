@@ -521,9 +521,45 @@ footer button {
   right: max(25px, env(safe-area-inset-right));
   bottom: max(28px, env(safe-area-inset-bottom) + 10px);
 }
+#jump {
+  position: absolute;
+  right: max(23px, env(safe-area-inset-right));
+  bottom: max(90px, env(safe-area-inset-bottom) + 75px);
+  width: 52px;
+  height: 52px;
+  color: var(--glow);
+  background: #101414a8;
+}
+#interact {
+  position: absolute;
+  bottom: max(96px, env(safe-area-inset-bottom) + 78px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #0b1417da;
+  border-color: #ffdb91a8;
+  color: var(--glow);
+  font-size: 14px;
+  padding: 0 19px;
+}
+#interact kbd {
+  font: inherit;
+  font-size: 12px;
+  border-radius: 5px;
+  border: 1px solid #fff5;
+  padding: 2px 6px;
+  color: var(--light);
+}
+body:has(#interact:not([hidden])) #help {
+  opacity: 0;
+}
+@media (pointer: fine) {
+  #jump {
+    display: none;
+  }
+}
 body:not([data-mode='home']) #home,
 body:not([data-mode='tour']) #tourbar,
-body:not([data-mode='walk']) :is(#help, #lamp),
+body:not([data-mode='walk']) :is(#help, #lamp, #jump, #interact),
 body[data-mode='home'] #leave,
 .touch {
   display: none;
@@ -547,6 +583,16 @@ body[data-mode='home'] #leave,
   }
 }
 @media (pointer: coarse) {
+  #interact kbd {
+    display: none;
+  }
+  #interact {
+    left: auto;
+    transform: none;
+    right: max(88px, env(safe-area-inset-right) + 68px);
+    bottom: max(93px, env(safe-area-inset-bottom) + 78px);
+    min-height: 46px;
+  }
   .touch {
     display: block;
   }

@@ -2,6 +2,22 @@
 
 [Day](https://turbine-hall.vercel.app/) · [Night](https://turbine-hall.vercel.app/?night) · [Sodium only](https://turbine-hall.vercel.app/?night&look=sodium) · [Neon](https://turbine-hall.vercel.app/?night&look=neon&view=5) · [Moonlight](https://turbine-hall.vercel.app/?night&look=moon)
 
+## Below the hall
+
+Start at [the breach](https://turbine-hall.vercel.app/?night&view=6) and choose **Jump in**, or follow the main aisle from the entrance until you reach the broken floor. The drop ends in shallow water 14 metres below the machinery. Follow the glowing growths along the rocks, or wade down the centre and climb the two steps at the far end. The yellow ladder below the opening leads back to the hall.
+
+- **Space** jumps. Face the opening when the **Jump in** prompt appears for an assisted leap.
+- **E** pulls you onto a ledge or starts climbing a nearby ladder. Press **Space** to let go.
+- On a phone, use the up arrow to jump and tap the action that appears near a ledge or ladder.
+- Back in the hall, you can jump or clamber onto cable reels, drums and stacked pallets.
+
+<details>
+<summary>See what waits below</summary>
+
+[![A burning eye behind mineral ribs, mirrored in the flooded cavern](docs/hollow.jpg)](https://turbine-hall.vercel.app/?night&view=7)
+
+</details>
+
 [![Amber lanterns, cyan work lights and red signal lamps reflected in the flooded turbine hall](docs/night.jpg)](https://turbine-hall.vercel.app/?night)
 
 A walkable Three.js lighting study in a decommissioned turbine house. Code builds the architecture, machinery, light fixtures, cables, vegetation and debris. The app serves its own assets and requires WebGL 2 with floating-point render targets.
@@ -16,11 +32,11 @@ Try [the turbine close-up](https://turbine-hall.vercel.app/?night&view=5). Turn 
 
 ## Explore
 
-Select **Play tour** for a 48-second camera move. Scrub or pause the timeline, or choose **Explore** to start walking from the current point. The arrows on the title screen cycle through five views. The stair on the right of the first view leads up to the service gallery.
+Select **Play tour** for a 48-second camera move through the hall. Scrub or pause the timeline, or choose **Explore** to start walking from the current point. The arrows on the title screen cycle through seven views. The stair on the right of the first view leads up to the service gallery.
 
 - Walk with WASD, hold Shift to move quickly, and look with the mouse or arrow keys. Escape returns to the menu.
 - On touchscreens, move with the left thumb and look with the right. Tap the menu to pause.
-- Press 1 through 5 at the menu to jump between views.
+- Press 1 through 7 at the menu to switch views. View 6 looks into the shaft. View 7 starts underground.
 - Ambient sound is opt-in. The speaker button starts synthesized wind, transformer hum, droplets and footsteps. At night, the fluorescent tubes hum in stereo as you walk past.
 
 Open **Light & lens** with the sliders button or press **L**. In the fifth view, switch off metal reflections to see the window highlights disappear from the elbow pipe. Toggle ambient occlusion to see where the machine meets its plinth.
@@ -59,6 +75,12 @@ For production, run `npm run build` and serve the resulting `dist` directory. Th
 7. **Night lighting.** [The fixtures](src/fixtures.js) share positions with the light sources. [The lighting shader](src/local-light.js) uses 16 fixed spotlights with cached shadows in a single depth atlas and 10 unshadowed point lights for nearby spill and small bulbs. The existing indirect lightmap gets a dim blue tint for moonlight. Local bounce is an approximation sampled just off each surface.
 8. **Colored beams.** On the first night frame the GPU builds a 3D texture of shadowed light intensity. Each channel stores a separate circuit. [The haze pass](src/haze.js) integrates that light along each view ray up to the nearest surface and uses depth to keep silhouettes sharp. The same field lights drifting dust. Changing a swatch or dimmer updates the scene without rebuilding the volume or shadow maps.
 
+## The cavern
+
+[The floor mesh and collision code](src/chasm.js) share one jagged outline. The renderer triangulates the slab around that outline and interpolates its existing lightmap coordinates. The player falls continuously through the opening. The [movement controller](src/motion.js) takes short physics steps to keep jump height and landing behaviour consistent across frame rates.
+
+[The cave generator](src/cavern.js) builds the chamber, rock shelves, rib arches, filaments, and a convex eye with moving lids. [The shaders](src/cave-materials.js) use the player's position to steer the pupil and dim the surrounding rock during a blink. The hall puddles and underground water share a reflection buffer. Its camera switches to the lower waterline during the descent.
+
 ## Rebuild lighting
 
 The baking tools use installed Chrome through Playwright. They were tested with the Metal backend on macOS. Run the relevant bake before rebuilding the site.
@@ -69,7 +91,7 @@ The baking tools use installed Chrome through Playwright. They were tested with 
 
 ## Verification
 
-Run `npm test` with the production server running. Set URL to the preview's root HTTPS address to verify a remote instance instead. The tests compare served files with dist byte for byte and exercise the stairs, tour, camera, mobile multitouch and lighting switches. They also check each lighting circuit, custom mix links, daylight restoration, reflection stability in both modes and browser errors. The mobile check runs in Chrome emulation.
+Run `npm test` with the production server running. Set URL to the preview's root HTTPS address to verify a remote instance instead. The tests compare served files with dist byte for byte and exercise the stairs, tour, camera, mobile multitouch and lighting switches. They also check jump and climb physics at four frame rates, the descent and return by ladder, custom mix links, daylight restoration and reflection stability on both floors. The mobile check runs in Chrome emulation.
 
 ## Surfaces and credits
 

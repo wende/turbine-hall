@@ -8,6 +8,8 @@ import { surfaces } from './surfaces.js'
 import { hallProbes } from './metals.js'
 import { localLights, fieldShader } from './local-light.js'
 import { lampDefaults } from './fixtures.js'
+import { cavern } from './cavern.js'
+import { waterLevel } from './chasm.js'
 
 export const defaults = {
   night: false,
@@ -90,12 +92,13 @@ export async function makeView(canvas, options, progress) {
   const direction = new T.Vector3(),
     up = new T.Vector3()
   const probe = hallProbes({ renderer, scene, mats, shared }, small)
-  let lighting, skyMode, haze
+  let lighting, skyMode, haze, cave
   function prepare() {
     lighting = localLights(renderer, scene, mats, small)
     haze = new HazePass(camera, shared, lighting.uniforms, small)
     composer.addPass(haze, composer.passes.indexOf(film))
     addDust(scene, shared, small, sun, lighting.uniforms)
+    cave = cavern(scene, shared, small)
   }
   function changeSky(night) {
     shared.night.value = night ? 1 : 0
@@ -147,18 +150,20 @@ export async function makeView(canvas, options, progress) {
     shared.reflections.value = options.reflections ? 1 : 0
     shared.metalReflections.value = options.metalReflections ? 1 : 0
     occlusion.enabled = options.ao
-    shafts.enabled = options.shafts
-    haze.enabled = options.night && options.shafts
+    const below = camera.position.y < 0
+    shafts.enabled = options.shafts && !below
+    haze.enabled = options.night && options.shafts && !below
     skyLight.intensity = (options.gi ? 0.57 : 0.155) * (options.night ? 0.225 : 1)
     torch.intensity = options.torch ? (options.night ? 52 : 168) : 0
     camera.updateMatrixWorld(true)
+    cave.update(camera, options)
     if (options.reflections) {
-      // The floor is our only surface below all the geometry. Hide it in the
-      // mirrored view so the render target cannot recursively sample itself.
+      // Reuse the reflection target across the two levels. Neither receiver
+      // can be present in its own reflection, even through the open shaft.
       mirror.projectionMatrix.copy(camera.projectionMatrix)
       mirror.projectionMatrixInverse.copy(camera.projectionMatrixInverse)
       mirror.position.copy(camera.position)
-      mirror.position.y *= -1
+      mirror.position.y = 2 * (below ? waterLevel : 0) - camera.position.y
       camera.getWorldDirection(direction)
       direction.y *= -1
       up.set(0, 1, 0).applyQuaternion(camera.quaternion)
@@ -168,6 +173,8 @@ export async function makeView(canvas, options, progress) {
       mirror.updateMatrixWorld(true)
       shared.mirrorVP.value.multiplyMatrices(mirror.projectionMatrix, mirror.matrixWorldInverse)
       floor.visible = false
+      cave.under.visible = below
+      cave.lake.visible = false
       renderer.setRenderTarget(mirrorRT)
       // EffectComposer disables autoClear. Old depth would keep parts of
       // the last reflection pinned to the screen when the camera moves.
@@ -175,13 +182,25 @@ export async function makeView(canvas, options, progress) {
       renderer.render(scene, mirror)
       renderer.setRenderTarget(null)
       floor.visible = true
+      cave.under.visible = true
+      cave.lake.visible = true
     }
     film.time = time
     composer.render(dt)
   }
   resize()
   addEventListener('resize', resize)
-  return { renderer, scene, camera, draw, resize, mats, shared, prepare }
+  return {
+    renderer,
+    scene,
+    camera,
+    draw,
+    resize,
+    mats,
+    shared,
+    prepare,
+    splash: (p, impact) => cave.splash(p, impact),
+  }
 }
 
 function addDust(scene, shared, small, sun, lights) {
@@ -367,12 +386,12 @@ class Film extends Pass {
     p.solarDepth.value = this.sun.shadow.map.depthTexture
     p.lightCoord.value.copy(this.eye.position).applyMatrix4(this.sun.shadow.matrix)
     const sun = p.solar.value.copy(sunDir).transformDirection(this.eye.matrixWorldInverse)
-    const visible = !this.opts.night && sun.z < -0.01
+    const visible = !this.opts.night && this.eye.position.y >= 0 && sun.z < -0.01
     if (visible) sun.applyMatrix4(this.eye.projectionMatrix).multiplyScalar(0.5).addScalar(0.5)
     sun.z = visible ? 1 : 0
     p.frame.value = input.texture
     p.halo.value = this.bloom.texture
-    p.bloomGain.value = this.opts.night ? 0.165 : 0.078
+    p.bloomGain.value = this.eye.position.y < 0 ? 0.21 : this.opts.night ? 0.165 : 0.078
     p.reading.value = this.adapt[0].texture
     p.ev.value = this.opts.exposure
     p.time.value = this.time

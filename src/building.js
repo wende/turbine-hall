@@ -12,9 +12,14 @@ export const desktopViews = [
   [5.3, 5.25, -9.6, -7.5, 2.65, 3.5],
   [-2.45, 1.42, -12.68, 0.3, 2.37, 5.65],
   [-0.13, 1.33, 2.26, 2.04, 1.72, -1.43],
+  [-0.52, 1.63, 3.54, -0.74, -0.59, -0.34],
+  [-0.68, -12.77, -0.7, -0.68, -9.6, -21],
 ]
 // Pull back to keep the valve and the end bearing in a portrait frame.
-export const portraitViews = { 4: [-1.45, 1.39, 3.4, 2.82, 1.48, -0.51] }
+export const portraitViews = {
+  4: [-1.45, 1.39, 3.4, 2.82, 1.48, -0.51],
+  5: [-0.86, 1.63, 4.78, -1.01, -1.62, -0.34],
+}
 
 export function rng(seed) {
   return () => {

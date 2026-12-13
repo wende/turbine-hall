@@ -5,6 +5,7 @@ import { structure } from '../src/architecture.js'
 import { dressing } from '../src/patina.js'
 import { equipment } from '../src/machines.js'
 import { fixtures, circuits } from '../src/fixtures.js'
+import { fracture } from '../src/cavern.js'
 
 // For a planar receiver the first hit along a direction is an orthographic
 // depth test. Shear the geometry down onto Y=0 along a cosine-weighted ray.
@@ -50,6 +51,7 @@ export function ground() {
   dressing(w)
   fixtures(w)
   w.assemble(add)
+  add('breach', fracture().top)
 
   const firstHit = new T.WebGLRenderTarget(width, height)
   const total = new T.WebGLRenderTarget(width, height, { type: T.HalfFloatType, depthBuffer: false })

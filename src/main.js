@@ -12,6 +12,8 @@ import { acoustics } from './sound.js'
 const el = (id) => document.getElementById(id)
 const canvas = el('scene')
 const paths = {
+  jump: 'M6 10l6-6 6 6M12 4v13M5 21h14',
+  drop: 'M6 10l6 6 6-6M12 3v13M5 21h14',
   day: 'M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0',
   night: 'M20.9 14.35A9.2 9.2 0 0 1 9.65 3.1a9.2 9.2 0 1 0 11.25 11.25ZM17 3v5m-2.5-2.5h5',
   settings:
@@ -45,6 +47,7 @@ function icon(id, name = id) {
 for (const id of ['settings', 'full', 'prev', 'next', 'lamp', 'leave', 'close', 'enter', 'day', 'night'])
   icon(id)
 icon('closeMixer', 'close')
+icon('jump')
 icon('sound', 'muted')
 icon('tour', 'play')
 icon('play', 'pause')
@@ -66,6 +69,33 @@ async function boot() {
   el('progress').value = 0.94
   const sound = acoustics()
   const walker = new Walker(view, w.colliders, sound.step)
+  const prompt = el('interact')
+  const prompts = {
+    dive: ['Space', 'Jump in'],
+    up: ['E', 'Climb ladder'],
+    down: ['E', 'Climb down'],
+    ledge: ['E', 'Climb ledge'],
+    release: ['Space', 'Let go'],
+  }
+  let action = ''
+  function showAction(next) {
+    if (action === next) return
+    action = next
+    prompt.hidden = !next
+    if (next) {
+      const [key, label] = prompts[next]
+      prompt.querySelector('kbd').textContent = key
+      prompt.querySelector('span').textContent = label
+    }
+  }
+  function jumpOrClimb(jump) {
+    if (mode !== 'walk' || !unobstructed()) return
+    if (jump) walker.jump()
+    else walker.climb()
+    canvas.focus()
+  }
+  el('jump').onclick = () => jumpOrClimb(true)
+  prompt.onclick = () => jumpOrClimb(action === 'dive' || action === 'release')
   const panel = el('panel')
   const mixer = el('mixer')
   const lamps = lightControls(options, () => {
@@ -112,7 +142,14 @@ async function boot() {
     el('notice').classList.remove('show')
     if (next !== 'walk' && document.pointerLockElement) document.exitPointerLock()
     showPanel(false)
-    el('enter').querySelector('span').textContent = hasMoved ? 'Resume' : 'Explore'
+    const atBreach = shot === 5 && !hasMoved
+    document.querySelector('#home h1').textContent = atBreach
+      ? 'The Breach'
+      : (hasMoved ? walker.pos.y < -4 : shot === 6)
+        ? 'The Hollow'
+        : 'Turbine Hall'
+    icon('enter', atBreach ? 'drop' : 'enter')
+    el('enter').querySelector('span').textContent = hasMoved ? 'Resume' : atBreach ? 'Jump in' : 'Explore'
   }
   const count = desktopViews.length
   el('total').textContent = String(count).padStart(2, '0')
@@ -164,13 +201,18 @@ async function boot() {
     el('seek').value = String(t)
     el('remaining').textContent = '0:' + String(Math.ceil(48 - t)).padStart(2, '0')
   }
-  el('enter').onclick = () => walk()
+  el('enter').onclick = () => {
+    const dive = shot === 5 && !hasMoved
+    walk()
+    if (dive) walker.jump()
+  }
   el('walkHere').onclick = () => walk()
   el('leave').onclick = () => screen('home')
   el('prev').onclick = () => chooseView(shot - 1)
   el('next').onclick = () => chooseView(shot + 1)
   el('tour').onclick = () => {
     screen('tour')
+    walker.reset()
     hasMoved = true
     seek(0)
     play(true)
@@ -266,7 +308,17 @@ async function boot() {
       return
     }
     if (!unobstructed()) return
+    if (mode === 'walk' && (code === 'Space' || code === 'KeyE')) {
+      e.preventDefault()
+      if (!e.repeat) jumpOrClimb(code === 'Space')
+      return
+    }
     if (mode === 'home') {
+      if (code === 'Space' && shot === 5 && !hasMoved && e.target.tagName !== 'BUTTON') {
+        e.preventDefault()
+        if (!e.repeat) el('enter').click()
+        return
+      }
       if (!e.repeat && code === 'ArrowRight') chooseView(shot + 1)
       if (!e.repeat && code === 'ArrowLeft') chooseView(shot - 1)
       if (!e.repeat && /^Digit[1-9]$/.test(code) && +code.at(-1) <= count) chooseView(+code.at(-1) - 1)
@@ -343,6 +395,7 @@ async function boot() {
         if (time >= 48) play(false)
       }
     }
+    showAction(mode === 'walk' && unobstructed() ? walker.action() : '')
     sound.tick(view.camera, options)
     view.draw(elapsed, dt)
     if (++frames === 2) {

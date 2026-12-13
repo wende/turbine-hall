@@ -95,8 +95,8 @@ export function workshop(scene, materials) {
     const curve = new T.CatmullRomCurve3(points.map(v))
     part(k, new T.TubeGeometry(curve, n, r, s, false), c, Math.min(3, curve.getLength()))
   }
-  function block(x, z, w, d, level = 0) {
-    colliders.push({ x, z, rx: w / 2, rz: d / 2, level })
+  function block(x, z, w, d, level = 0, height = Infinity) {
+    colliders.push({ x, z, rx: w / 2, rz: d / 2, level, height })
   }
   function addMesh(key, geometry) {
     const mat = materials[key]

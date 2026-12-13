@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
+    />
+    <meta name="theme-color" content="#070e11" />
+    <meta
+      name="description"
+      content="A short first-person tale of cosmic horror. A disconnected telephone has started ringing in a coastal pumping station."
+    />
+    <title>The Sounding</title>
+    <meta property="og:title" content="The Sounding" />
+    <meta
+      property="og:description"
+      content="We buried my brother on Tuesday. On Friday he telephoned the pump house."
+    />
+    <meta property="og:image" content="https://turbine-hall.vercel.app/sounding.jpg" />
+    <meta property="og:image:alt" content="A brass telephone rings in the dark turbine hall." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <base href="/" />
+    <link rel="icon" href="/src/sounding/seal.svg" />
+    <link rel="stylesheet" href="/src/sounding/game.css" />
+  </head>
+  <body data-mode="loading">
+    <canvas id="world" tabindex="0" aria-label="The Sounding, a first-person horror game"></canvas>
+    <div id="glass"></div>
+    <div id="blink"></div>
+    <main id="loading" role="status">
+      <img src="/src/sounding/seal.svg" width="72" alt="" />
+      <p id="loadText">Opening the night line…</p>
+      <progress max="1" value="0" aria-label="Loading"></progress>
+      <button id="retry" hidden>Try again</button>
+    </main>
+    <main id="menu" hidden>
+      <div id="cover">
+        <img class="seal" src="/src/sounding/seal.svg" alt="" />
+        <h1><span>The</span>Sounding</h1>
+        <div class="rule"></div>
+        <button id="start" class="primary">
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <path
+              d="M5 5q-2 1-1 6c2 8 9 15 17 17q5 1 6-1l2-4q.6-1-1-2l-5-3q-1-1-2 0l-2 2c-4-1-7-4-8-8l2-2q1-1 0-2l-3-5q-1-2-2-1Z"
+            />
+          </svg>
+          Answer the call
+        </button>
+        <button id="guide" class="plain">How to play</button>
+      </div>
+      <div id="phones">
+        <svg viewBox="0 0 24 24">
+          <path
+            d="M3 16v-4a9 9 0 0 1 18 0v4M3 14a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v6H5a2 2 0 0 1-2-2zm18 0a1 1 0 0 0-1-1h-2a1 1 0 0 0-1 1v6h2a2 2 0 0 0 2-2z"
+          /></svg
+        >Headphones recommended
+      </div>
+    </main>
+    <aside id="tools" hidden>
+      <button id="mute" class="icon" aria-label="Mute sound" title="Sound (M)">
+        <svg viewBox="0 0 24 24">
+          <path d="M3 9h4l5-4v14l-5-4H3z" />
+          <path id="vibrate" d="M15.5 8a6 6 0 0 1 0 8M18 5a10 10 0 0 1 0 14" />
+          <path id="silent" d="m16 9 6 6m-6 0 6-6" />
+        </svg>
+      </button>
+      <button id="full" class="icon" aria-label="Toggle full screen" title="Full screen">
+        <svg viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6" /></svg>
+      </button>
+    </aside>
+    <main id="game" hidden>
+      <div id="objective">
+        <span id="goal"></span
+        ><button id="hint" aria-label="Show direction" title="Show direction (T)">
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9" />
+            <path d="m16 7-2 7-6 3 2-7z" />
+          </svg>
+        </button>
+      </div>
+      <button id="pause" aria-label="Pause" class="icon">
+        <svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="2.6" /></svg>
+      </button>
+      <div id="sight"></div>
+      <div id="mark" hidden><span></span></div>
+      <button id="act" hidden><kbd>E</kbd><span></span></button>
+      <div id="captions" aria-live="polite"></div>
+      <div id="lastWord" hidden></div>
+      <div id="lesson"></div>
+      <div id="pad" hidden><i></i></div>
+      <div id="touch">
+        <button id="flash" aria-label="Flashlight" class="icon">
+          <svg viewBox="0 0 24 24"><path d="M5 3h14v4l-4 5v9H9v-9L5 7zM5 7h14m-7 6v3" /></svg>
+        </button>
+        <button id="jump" aria-label="Jump" class="icon">
+          <svg viewBox="0 0 24 24"><path d="m5 10 7-7 7 7m-7-6v13m-7 4h14" /></svg>
+        </button>
+      </div>
+    </main>
+    <section id="pausePage" class="page" hidden>
+      <div>
+        <h2 id="pauseTitle">Intermission</h2>
+        <p id="clue"></p>
+        <dl id="keyboard">
+          <dt>Move &amp; look</dt>
+          <dd>W A S D &nbsp; / &nbsp; Mouse</dd>
+          <dt>Run &amp; jump</dt>
+          <dd>Shift &nbsp; / &nbsp; Space</dd>
+          <dt>Use &amp; climb</dt>
+          <dd>E</dd>
+          <dt>Flashlight</dt>
+          <dd>F</dd>
+          <dt>Show direction</dt>
+          <dd>T</dd>
+          <dt>Pause &amp; sound</dt>
+          <dd>Esc &nbsp; / &nbsp; M</dd>
+        </dl>
+        <p id="fingers">
+          Drag on the left to walk or push further to run. Drag on the right to look. Tap a prompt to
+          interact, or tap the compass for directions.
+        </p>
+        <button id="resume" class="primary">Resume</button>
+        <button id="again" class="plain">Return to title</button>
+      </div>
+    </section>
+    <section id="panel" class="page" hidden>
+      <div>
+        <h2>Sea pumps</h2>
+        <p class="inscription">
+          “First the sea fell still. Then the moon went out.<br />Only then did the eye close.”
+        </p>
+        <div id="levers">
+          <button>
+            <svg viewBox="0 0 64 64">
+              <path d="M4 32Q32 0 60 32Q32 64 4 32Z" />
+              <circle cx="32" cy="32" r="13" />
+              <path d="M32 22q-5 10 0 20 5-10 0-20Z" fill="currentColor" /></svg
+            ><span>Eye</span><kbd>1</kbd>
+          </button>
+          <button>
+            <svg viewBox="0 0 64 64">
+              <path
+                d="M5 22q7-7 14 0t14 0t14 0t14 0M5 32q7-7 14 0t14 0t14 0t14 0M5 42q7-7 14 0t14 0t14 0t14 0"
+              /></svg
+            ><span>Sea</span><kbd>2</kbd>
+          </button>
+          <button>
+            <svg viewBox="0 0 64 64">
+              <path d="M42 8a25 25 0 1 0 13 34A21 21 0 0 1 42 8Z" />
+              <path d="m48 14 1 7 6 1-6 1-1 7-1-7-6-1 6-1z" /></svg
+            ><span>Moon</span><kbd>3</kbd>
+          </button>
+        </div>
+        <p id="breakerHint" role="status">Pull the switches in order.</p>
+        <button id="back" class="plain">Step back</button>
+      </div>
+    </section>
+    <section id="choice" class="page" hidden>
+      <div>
+        <img class="seal" src="/src/sounding/seal.svg" alt="" />
+        <h2>The night line</h2>
+        <p>
+          Through the receiver I hear the pumps, and a man at his desk, humming the hymn they played at
+          Daniel’s funeral.
+        </p>
+        <p>I know the next note. I am humming it too.</p>
+        <button id="call" class="primary">Call the pump house</button>
+        <button id="cut" class="plain">Disconnect the line</button>
+      </div>
+    </section>
+    <section id="end" class="page" hidden>
+      <div>
+        <img class="seal" src="/src/sounding/seal.svg" alt="" />
+        <h2 id="endTitle"></h2>
+        <p id="epilogue"></p>
+        <button id="rewind" class="primary">Return to the shore</button>
+        <button id="restart" class="plain">Play again</button>
+      </div>
+    </section>
+    <script type="module" src="/src/sounding/main.js"></script>
+  </body>
+</html>

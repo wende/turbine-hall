@@ -140,6 +140,7 @@ const rock =
 const membrane =
   air +
   `
+  uniform float opening;
   varying vec2 uv0;
   varying vec3 pos;
   void main(){
@@ -155,7 +156,7 @@ const membrane =
     float grain2=texture2D(mineral,t*vec2(1.,.51)+vec2(.0,-.028*seconds)).g*2.1;
     float fibre=.5+.5*sin(a*184.+r*7.+grain1*24.+3.*sin(25.*a+2.*r+seconds*.4));
     float flame=smoothstep(.11,.79,grain1*grain2*1.47+fibre*.29);
-    float width=.17+.022*sin(seconds*1.52)-near*.126;
+    float width=.17+.022*sin(seconds*1.52)-near*.126+.58*opening;
     float slit=abs(st.x)/width+pow(abs(st.y)*1.22,2.15);
     float pulse=beat();
     float halo=exp(-abs(slit-1.)*2.6);
@@ -163,6 +164,10 @@ const membrane =
     color+=halo*vec3(2.7,.61,.09)+vec3(.55,.041,.002)*exp(-23.*abs(rim-.86));
     color*=smoothstep(.96,1.09,slit)*pulse*(1.-smoothstep(.66,1.04,rim));
     color+=vec3(.002,.0005,.001);
+    vec2 grid=st*77.;
+    float stars=step(.987,fract(52.982*fract(dot(floor(grid),vec2(.06711056,.00583715)))));
+    float sparkles=stars*exp(-16.*dot(fract(grid)-.5,fract(grid)-.5));
+    color+=opening*(1.-smoothstep(.85,1.,slit))*(vec3(.025,.055,.067)*halo*8.+sparkles*vec3(.48,.75,.9));
     float spark=length((uv0-vec2(-.21,.38))*vec2(.62,1.));
     color+=vec3(.19,.28,.41)*exp(-47.*spark);
     gl_FragColor=vec4(mix(color,fog(color,pos),.45),1.);
@@ -212,6 +217,7 @@ const water =
 export function caveMaterials(shared) {
   const u = (value) => ({ value })
   const params = {
+    opening: shared.opening ?? u(0),
     seconds: shared.timer,
     night: shared.night,
     torch: u(0),

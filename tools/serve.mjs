@@ -20,6 +20,7 @@ createServer(async (req, res) => {
   let path
   try {
     path = new URL(req.url, 'http://127.0.0.1').pathname.slice(1) || 'index.html'
+    if (path === 'sounding' || path === 'sounding/') path = 'sounding/index.html'
   } catch {}
   const kind = path?.split('.').pop()
   if (

@@ -143,6 +143,7 @@ export class OcclusionPass extends Pass {
   }
   render(renderer, input, output) {
     const m = this.eye.projectionMatrix.elements
+    this.params.clip.value.set(this.eye.near, this.eye.far)
     this.params.viewScale.value.set(1 / m[0], 1 / m[5])
     this.fullscreenMaterial = this.horizons
     renderer.setRenderTarget(this.target)

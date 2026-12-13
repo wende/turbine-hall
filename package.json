@@ -10,11 +10,14 @@
     "bake:ao": "node tools/bake.mjs --ground",
     "test": "node tools/check.mjs",
     "serve": "node tools/serve.mjs",
-    "format": "prettier --write src tools index.html"
+    "format": "prettier --write src tools index.html sounding/index.html vite.config.js",
+    "test:sounding": "node tools/sounding.mjs"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.2",
     "@fontsource/barlow-condensed": "5.3.1",
+    "@fontsource/cormorant-garamond": "^5.3.1",
+    "@fontsource/im-fell-english": "^5.3.1",
     "lightmap-baker": "1.0.0",
     "postprocessing": "6.39.6",
     "three": "0.185.1",

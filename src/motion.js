@@ -85,7 +85,15 @@ export class Walker {
     return Math.hypot(x - ladder.x, z - ladder.z) < 1.56 && this.grounded && !this.gallery
   }
   canDive() {
-    if (!this.grounded || this.underground || this.stairs || this.gallery || this.traversal) return false
+    if (
+      this.breachClosed ||
+      !this.grounded ||
+      this.underground ||
+      this.stairs ||
+      this.gallery ||
+      this.traversal
+    )
+      return false
     const dx = this.pos.x - mouth.x,
       dz = this.pos.z - mouth.z
     const d = Math.hypot(dx, dz)
@@ -280,6 +288,7 @@ export class Walker {
       this.tryStep(p.x + h * this.velocity.x, p.z)
       this.tryStep(p.x, p.z + h * this.velocity.y)
       if (
+        !this.breachClosed &&
         !this.underground &&
         !this.gallery &&
         !this.stairs &&

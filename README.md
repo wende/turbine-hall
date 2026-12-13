@@ -2,6 +2,16 @@
 
 [Day](https://turbine-hall.vercel.app/) · [Night](https://turbine-hall.vercel.app/?night) · [Sodium only](https://turbine-hall.vercel.app/?night&look=sodium) · [Neon](https://turbine-hall.vercel.app/?night&look=neon&view=5) · [Moonlight](https://turbine-hall.vercel.app/?night&look=moon)
 
+## [The Sounding](https://turbine-hall.vercel.app/sounding/)
+
+*We buried my brother on Tuesday. On Friday he telephoned the pump house.*
+
+A short, standalone first-person horror game at `/sounding/`. Headphones help you locate sounds in the dark. All clues needed to finish are also on screen. The lighting study is still at `/`.
+
+Walk with WASD, look with the mouse or arrow keys, and press E to interact or climb. Shift runs, Space jumps, and F switches your flashlight. T points you toward the next objective. Escape pauses the game and shows a clue. On touchscreens, move with your left thumb, look with your right, and tap the compass for directions. You can revisit the final choice after either ending.
+
+The game shares the hall, cave, movement and reflection passes with the demo. Its [story and encounters](src/sounding/story.js), [soundscape](src/sounding/audio.js), [creature](src/sounding/visitor.js) and [shore](src/sounding/shore.js) load only on the game route. The soundscape builds positional cues and reverb in Web Audio after the opening click.
+
 ## Below the hall
 
 Start at [the breach](https://turbine-hall.vercel.app/?night&view=6) and choose **Jump in**, or follow the main aisle from the entrance until you reach the broken floor. The drop ends in shallow water 14 metres below the machinery. Follow the glowing growths along the rocks, or wade down the centre and climb the two steps at the far end. The yellow ladder below the opening leads back to the hall.
@@ -92,6 +102,8 @@ The baking tools use installed Chrome through Playwright. They were tested with 
 ## Verification
 
 Run `npm test` with the production server running. Set URL to the preview's root HTTPS address to verify a remote instance instead. The tests compare served files with dist byte for byte and exercise the stairs, tour, camera, mobile multitouch and lighting switches. They also check jump and climb physics at four frame rates, the descent and return by ladder, custom mix links, daylight restoration and reflection stability on both floors. The mobile check runs in Chrome emulation.
+
+Run `npm run test:sounding` against the same production server to play through the game in desktop and touch Chrome. The walkthrough tests a wrong switch order, capture and recovery, evasion, the climb, and both endings. It advances the game clock between inputs so the tests can cover timed events quickly.
 
 ## Surfaces and credits
 
